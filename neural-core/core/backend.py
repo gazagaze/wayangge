@@ -231,10 +231,15 @@ class Hub:
         r = httpx.post(f"{HUB}/rpc", json={"op": op, "args": args},
                        headers={"x-core-token": HUB_TOKEN}, timeout=30)
         r.raise_for_status()
-        return r.json().get("result")
+        data = r.json()
+        return data.get("result") if isinstance(data, dict) else data
 
     def migrate(self): return self._post("migrate", [])
-    def ping(self): return bool(self._post("ping", []))
+    def ping(self):
+        try:
+            return bool(self._post("ping", []))
+        except Exception:
+            return False
     def episode_add(self, task, result, model, node=""): return self._post("episode_add", [task, result, model, node]) or 0
     def episode_score(self, eid, score): return self._post("episode_score", [eid, score])
     def episodes_low(self, limit=10): return self._post("episodes_low", [limit])
