@@ -1,0 +1,12 @@
+{
+  "name": "neural-core-hub",
+  "main": "index.ts",
+  "compatibility_date": "2026-12-08",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "neural-core",
+      "database_id": "<id-dari-langkah-2>"
+    }
+  ]
+}

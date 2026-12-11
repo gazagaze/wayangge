@@ -1,7 +1,8 @@
 {
   "name": "neural-core-hub",
-  "main": "worker/index.ts",
-  "compatibility_date": "2025-01-15",
-  "compatibility_flags": ["nodejs_compat"],
-  "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "GANTI_DENGAN_ID_HYPERDRIVE" }]
+  "main": "index.ts",
+  "compatibility_date": "2026-12-08",
+  "d1_databases": [
+    { "binding": "DB", "database_name": "neural-core", "database_id": "773be8ca-9ccb-4eb5-a058-ea241248a03e" }
+  ]
 }
