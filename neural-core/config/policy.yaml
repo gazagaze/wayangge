@@ -1,0 +1,31 @@
+exec:
+  allow_shell: true
+  allow_network: true
+  allow_fs_read: true
+  allow_fs_write: true
+  allow_proc: true
+  allow_pkg: true
+  allow_docker: true
+  allow_clipboard: true
+  write_scope: workspace     # workspace | root
+  fs_root: /                 # batas baca
+  workdir: ./workspace
+  timeout_s: 180
+  max_output_chars: 30000
+autonomy:
+  self_review: true
+  patch_apply_threshold: 7.5
+  distill: true
+  web_enabled: true
+  web_max_pages: 6
+learning:
+  skill_min_score: 6.5
+  lesson_min_score: 5.0
+  decay_per_day: 0.98
+  prune_below: 0.15
+peers:
+  auth_header: X-Core-Token
+  allow_inbound_instruct: true
+grow:
+  interval_s: 300
+  autotask: true

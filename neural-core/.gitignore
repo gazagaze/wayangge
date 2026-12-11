@@ -1,0 +1,6 @@
+.env
+var/
+workspace/
+__pycache__/
+*.pyc
+config/models.yaml.bak

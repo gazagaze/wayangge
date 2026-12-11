@@ -1,0 +1,56 @@
+budget:
+  max_usd_per_day: 20.0
+  max_tokens_per_task: 120000
+  max_steps: 25
+  wall_clock_s: 900
+
+providers:
+  venice:
+    kind: openai_compat
+    base_url: https://api.venice.ai/api/v1
+    api_key_env: VENICE_API_KEY
+    models:
+      - id: qwen3-coder-480b-a35b-instruct
+        ctx: 256000
+        tags: [code, tools, fast]
+      - id: deepseek-v3.2
+        ctx: 128000
+        tags: [reasoning, cheap]
+  deepseek:
+    kind: openai_compat
+    base_url: https://api.deepseek.com/v1
+    api_key_env: DEEPSEEK_API_KEY
+    models:
+      - id: deepseek-reasoner
+        ctx: 128000
+        tags: [reasoning, code]
+        cost_in: 0.55
+        cost_out: 2.19
+  anthropic:
+    kind: anthropic
+    base_url: https://api.anthropic.com
+    api_key_env: ANTHROPIC_API_KEY
+    models:
+      - id: claude-sonnet-4-5
+        ctx: 200000
+        tags: [code, reasoning, long_context]
+        cost_in: 3.0
+        cost_out: 15.0
+  gemini:
+    kind: gemini
+    base_url: https://generativelanguage.googleapis.com
+    api_key_env: GEMINI_API_KEY
+    models:
+      - id: gemini-2.5-pro
+        ctx: 1000000
+        tags: [long_context, reasoning]
+        cost_in: 1.25
+        cost_out: 10.0
+  local:
+    kind: openai_compat
+    base_url: http://127.0.0.1:11434/v1
+    api_key_env: OLLAMA_KEY
+    models:
+      - id: qwen2.5-coder:32b
+        ctx: 32768
+        tags: [code, free, local, fast]

@@ -1,0 +1,18 @@
+exec:
+  allow_shell: true
+  allow_network: true
+  allow_fs_write: true
+  workdir: ./workspace
+  timeout_s: 120
+  max_output_chars: 20000
+autonomy:
+  self_review: true
+  patch_apply_threshold: 7.5
+  distill: true
+learning:
+  skill_min_score: 6.5
+  decay_per_day: 0.98
+  prune_below: 0.15
+peers:
+  auth_header: X-Core-Token
+  allow_inbound_instruct: true
