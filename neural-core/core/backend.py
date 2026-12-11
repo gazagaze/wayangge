@@ -232,7 +232,7 @@ class Hub:
                        headers={"x-core-token": HUB_TOKEN}, timeout=30)
         r.raise_for_status()
         data = r.json()
-        return data.get("result") if isinstance(data, dict) else data
+        return data["result"] if isinstance(data, dict) and "result" in data else data
 
     def migrate(self): return self._post("migrate", [])
     def ping(self):

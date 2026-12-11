@@ -44,7 +44,7 @@ export default {
           return json(row?.ok === 1);
         }
         case "migrate": {
-          await env.DB.exec(SCHEMA);
+          await env.DB.batch([env.DB.prepare("CREATE TABLE IF NOT EXISTS nodes (id TEXT PRIMARY KEY, payload TEXT NOT NULL, created_at INTEGER NOT NULL DEFAULT (unixepoch()))"), env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_nodes_created ON nodes (created_at)")]);
           return json(true);
         }
         case "stats": {
