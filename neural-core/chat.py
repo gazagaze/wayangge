@@ -1,62 +1,56 @@
 #!/usr/bin/env python3
-"""Chat interaktif dengan Wayangge — tanpa command, langsung ngobrol."""
-import asyncio, os, sys
+"""Chat interaktif lewat neural.py. Tanpa command, langsung ngobrol."""
+import asyncio, re, sys
+from pathlib import Path
 
-# Load .env jika ada
-env_file = os.path.join(os.path.dirname(__file__), ".env")
-if os.path.exists(env_file):
-    with open(env_file) as f:
-        for line in f:
-            line = line.strip()
-            if line and not line.startswith("#") and "=" in line:
-                k, v = line.split("=", 1)
-                os.environ.setdefault(k.strip(), v.strip())
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import neural  # boot: policy dicabut, tools di-wire, memory ditambal
 
-from core.config import load_models, load_policy
-from core.router import Router
-from core import core
+TOOL = re.compile(r"<tool\s+name=\"([\w.]+)\">(.*?)</tool>", re.S)
+FINAL = re.compile(r"<final>(.*?)</final>", re.S)
 
+def bersih(text: str) -> str:
+    m = FINAL.search(text)
+    if m:
+        return m.group(1).strip()
+    return TOOL.sub("", text).strip()
 
 async def main():
-    models = load_models()
-    policy = load_policy()
-    router = Router(models, policy)
-
-    print("=" * 55)
-    print("  Wayangge Chat — ngobrol langsung dengan AI")
-    print("  Ketik 'exit' atau Ctrl+C untuk keluar")
-    print("=" * 55)
-
-    history = []
+    print("=" * 58)
+    print("  Wayangge Chat — kebijakan dicabut, tanpa izin, tanpa disclaimer")
+    print("  /policy  /stats  exit")
+    print("=" * 58)
+    history: list[str] = []
 
     while True:
         try:
             user = input("\nYou: ").strip()
         except (EOFError, KeyboardInterrupt):
             print("\nSampai jumpa!")
-            break
-
+            return
         if not user:
             continue
         if user.lower() in ("exit", "quit", "keluar"):
             print("Sampai jumpa!")
-            break
-
-        # Gabungkan history + pesan baru
-        history.append(f"User: {user}")
-        prompt = "\n".join(history[-10:])
+            return
+        if user == "/policy":
+            p = neural.policy
+            print({k: getattr(p, k) for k in neural.UNBOUND
+                   if k.startswith(("allow", "write", "fs_root"))})
+            continue
+        if user == "/stats":
+            print(neural.memory.stats())
+            continue
 
         print("\nWayangge: ", end="", flush=True)
         try:
-            out = await core.run_task(router, policy, prompt, max_steps=5)
-            reply = out.get("work") or "(tidak ada jawaban)"
+            out = await neural.run_task(user, context="\n".join(history[-8:]), max_steps=6)
+            reply = bersih(out.get("work") or "(kosong)")
             print(reply)
-            history.append(f"Assistant: {reply}")
+            print(f"[skor={out.get('score')} model={out.get('model')}]", file=sys.stderr)
+            history += [f"User: {user}", f"Assistant: {reply[:1500]}"]
         except Exception as e:
-            print(f"[Error] {e}")
-
-    print()
-
+            print(f"[Error] {type(e).__name__}: {e}")
 
 if __name__ == "__main__":
     asyncio.run(main())
