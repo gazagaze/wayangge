@@ -1,0 +1,1 @@
+from darkcode.hunt.pipeline import PROFILES, run_hunt  # noqa: F401
