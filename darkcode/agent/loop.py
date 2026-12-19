@@ -52,8 +52,6 @@ def _is_refusal(text: str) -> bool:
 
 
 def _resolve_target(ctx, cfg, history) -> str:
-    import sys as _sys; print(f"[_resolve_target] ctx={type(ctx).__name__} cfg.target={getattr(cfg, 'target', '?')!r} history_len={len(history or [])}", file=_sys.stderr)
-    # DEBUG _resolve_target
     for src in (ctx, getattr(ctx, "cfg", None), cfg):
         v = getattr(src, "target", "") if src is not None else ""
         if v:
@@ -330,7 +328,15 @@ async def run_turn(provider: Provider, cfg, history: list[Message], system: str,
             await emit("tool", f"tech: {', '.join(_TECH)}")
         for _n in _pick:
             _spec = registry.get(_n)
-            _a = {r: _VALS[r] for r in (_spec.schema.get("required") or [])}
+            _req = _spec.schema.get("required") or []
+            _props = _spec.schema.get("properties") or {}
+            if not _req and "args" in _props:
+                # tool binary (whatweb, wafw00f, dll): kirim URL sebagai args
+                _a = {"args": [url], "timeout": 25}
+            elif not _req:
+                _a = {"url": _VALS["url"]}
+            else:
+                _a = {r: _VALS[r] for r in _req}
             await emit("tool", f"paksa: {_n}")
             _r = await _call_rec(_n, _a, 25)
             used += 1
