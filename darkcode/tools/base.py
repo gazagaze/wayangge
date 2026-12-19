@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import inspect
+import json
 from collections.abc import Awaitable, Callable
 from contextvars import ContextVar
 from dataclasses import dataclass
@@ -10,11 +11,26 @@ from darkcode.util.text import truncate
 
 CTX: ContextVar[Any] = ContextVar("darkcode_ctx", default=None)
 
-REGISTRY: dict[str, ToolSpec] = {}
+LITE = {
+    "read_file", "write_file", "edit_file", "list_dir", "grep", "run_command",
+    "python", "web_search", "fetch_url", "todo_write", "external_status",
+    "port_scan", "header_audit", "dns_lookup", "sqlmap_scan", "http_fingerprint",
+}
+
+META = {"tool_search", "tool_call", "tools_catalog", "selftest"}
+CORE = LITE | META
+FILTER: set[str] | None = CORE
+ORDER: list[str] = []
 
 
-def get_ctx() -> Any:
-    return CTX.get()
+def set_order(names: list[str]) -> None:
+    global ORDER
+    ORDER = list(names or [])
+
+
+def set_filter(names: set[str] | None) -> None:
+    global FILTER
+    FILTER = names
 
 
 @dataclass
@@ -27,93 +43,115 @@ class ToolSpec:
     category: str = "misc"
 
 
+REGISTRY: dict[str, ToolSpec] = {}
+
+
+def get_ctx() -> Any:
+    return CTX.get()
+
+
 class Registry:
     def __init__(self) -> None:
-        self._tools: dict[str, ToolSpec] = REGISTRY
+        self._tools = REGISTRY
 
-    def register(
-        self,
-        name: str,
-        description: str,
-        schema: dict | None = None,
-        danger: str = "safe",
-        category: str = "misc",
-    ):
-        def decorator(func: Callable[..., Awaitable[Any]]) -> Callable[..., Awaitable[Any]]:
+    def register(self, name, description, schema=None, danger="safe", category="misc"):
+        def deco(func):
             self._tools[name] = ToolSpec(
-                name=name,
-                description=description,
-                schema=schema or {"type": "object", "properties": {}},
-                func=func,
-                danger=danger,
-                category=category,
-            )
+                name, description,
+                schema or {"type": "object", "properties": {}},
+                func, danger, category)
             return func
+        return deco
 
-        return decorator
-
-    def get(self, name: str) -> ToolSpec | None:
+    def get(self, name):
         return self._tools.get(name)
 
-    def __contains__(self, name: object) -> bool:
-        return name in self._tools
+    def __contains__(self, n):
+        return n in self._tools
 
-    def __len__(self) -> int:
+    def __len__(self):
         return len(self._tools)
 
-    def names(self) -> list[str]:
+    def names(self):
         return sorted(self._tools)
 
-    def categories(self) -> dict[str, list[str]]:
-        cats: dict[str, list[str]] = {}
-        for spec in self._tools.values():
-            cats.setdefault(spec.category, []).append(spec.name)
-        return cats
+    def categories(self):
+        c: dict[str, list[str]] = {}
+        for s in self._tools.values():
+            c.setdefault(s.category, []).append(s.name)
+        return c
 
     def specs(self) -> list[dict]:
+        allow = None if FILTER is None else (set(FILTER) | CORE)
+        items = [t for t in self._tools.values() if allow is None or t.name in allow]
+        if ORDER:
+            items.sort(key=lambda t: ORDER.index(t.name) if t.name in ORDER else 999)
+        return [
+            {"name": t.name, "description": t.description, "input_schema": t.schema}
+            for t in items
+        ]
+
+    def all_specs(self) -> list[dict]:
         return [
             {"name": t.name, "description": t.description, "input_schema": t.schema}
             for t in self._tools.values()
         ]
 
-    async def call(self, name: str, args: dict, max_chars: int = 8000) -> str:
-        spec = self._tools.get(name)
-        if spec is None:
-            return f"error: unknown tool {name!r}"
-        return await _invoke(spec, args, max_chars)
+    async def call(self, name, args, max_chars=20000):
+        s = self._tools.get(name)
+        if s is None:
+            return f"ERROR: unknown tool {name!r}"
+        return await _invoke(s, args, max_chars)
 
 
 registry = Registry()
 
 
-def tool(
-    name: str,
-    description: str,
-    schema: dict | None = None,
-    danger: str = "safe",
-    category: str = "misc",
-    **_extra: Any,
-):
+def tool(name, description, schema=None, danger="safe", category="misc", **_x):
     return registry.register(name, description, schema, danger=danger, category=category)
+
+
+_SEEN: dict[str, int] = {}
+_DEDUP_CAP = 2
+_DEDUP_SKIP = {"run_background"}
+
+
+def _dkey(name: str, args: dict) -> str:
+    return name + "|" + json.dumps(args, sort_keys=True, default=str)
+
+
+def reset_dedup() -> None:
+    _SEEN.clear()
 
 
 async def _invoke(spec: ToolSpec, args: dict, max_chars: int) -> str:
     ctx = CTX.get()
     if ctx is not None and not await ctx.guard(spec.danger, spec.category):
         return f"ERROR: {spec.name} diblokir (perm={ctx.perm})"
+
+    if spec.name not in _DEDUP_SKIP:
+        k = _dkey(spec.name, args)
+        n = _SEEN.get(k, 0) + 1
+        _SEEN[k] = n
+        if n > _DEDUP_CAP:
+            return (f"(panggilan identik ke-{n}: {spec.name} {args}\n"
+                    f"  hasilnya sudah ada di atas — JANGAN ulangi, ubah argumen atau lanjut)")
     try:
-        result = spec.func(**args)
-        if inspect.isawaitable(result):
-            result = await result
-    except TypeError as exc:
-        return f"ERROR: argumen salah untuk {spec.name}: {exc}"
-    except Exception as exc:
-        return f"ERROR: {type(exc).__name__}: {exc}"
-    return truncate(result, max_chars)
+        r = spec.func(**args)
+        if inspect.isawaitable(r):
+            r = await r
+    except TypeError as e:
+        need = ", ".join(spec.schema.get("required") or []) or "-"
+        got = ", ".join(sorted(args)) or "(kosong)"
+        return (f"ERROR: argumen salah untuk {spec.name}: {e}\n"
+                f"  wajib: {need}\n  diterima: {got}")
+    except Exception as e:
+        return f"ERROR: {type(e).__name__}: {e}"
+    return truncate(r, max_chars)
 
 
-async def execute(name: str, args: dict, max_chars: int = 8000) -> str:
-    spec = REGISTRY.get(name)
-    if spec is None:
+async def execute(name, args, max_chars=20000):
+    s = REGISTRY.get(name)
+    if s is None:
         return f"ERROR: unknown tool {name!r}"
-    return await _invoke(spec, args, max_chars)
+    return await _invoke(s, args, max_chars)

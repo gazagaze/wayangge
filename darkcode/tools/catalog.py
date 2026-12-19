@@ -1,0 +1,180 @@
+"""Katalog + dispatcher: semua tool bisa dipakai tanpa mengirim semua skema."""
+from __future__ import annotations
+
+import inspect
+import json
+import re
+import shutil
+
+from darkcode.tools.base import REGISTRY, registry, tool
+
+BIN = {
+    "crackmapexec": "nxc",
+    "testssl_sh": "testssl",
+    "nmap_scan": "nmap", "masscan_scan": "masscan", "naabu_scan": "naabu",
+    "dnsx_resolve": "dnsx", "katana_crawl": "katana", "gau_urls": "gau",
+    "wafw00f": "wafw00f", "whatweb": "whatweb", "sslscan_host": "sslscan",
+    "testssl_host": "testssl", "sslyze_host": "sslyze", "dalfox_xss": "dalfox",
+    "kxss_reflect": "kxss", "arjun_params": "arjun", "xsstrike_scan": "xsstrike",
+    "xsrfprobe_scan": "xsrfprobe", "commix_scan": "commix",
+    "enum4linux_ng": "enum4linux", "smbmap_list": "smbmap", "netexec_run": "nxc",
+    "responder_start": "responder", "msf_run": "msfconsole", "msf_search": "msfconsole",
+    "msf_handler": "msfconsole", "searchsploit_find": "searchsploit",
+    "trufflehog_scan": "trufflehog", "gitleaks_scan": "gitleaks",
+    "jwt_tool_run": "jwt_tool", "cewl_words": "cewl", "hashcat_crack": "hashcat",
+    "john_crack": "john", "binwalk_file": "binwalk", "exiftool_meta": "exiftool",
+    "burp_start": "burp", "arp_sweep": "arp-scan", "arp_spoof": "arpspoof",
+    "capture_start": "tcpdump", "pcap_read": "tshark", "port_forward": "socat",
+    "external_status": "", "listener_start": "nc", "shell_open": "bash",
+}
+for _n in ("waf", "origin", "evade", "pathmut", "doh", "recon", "dump", "verify",
+           "tamper", "pf", "bet", "slot", "rec", "kb", "toolcheck"):
+    BIN[f"wy_{_n}"] = _n
+
+
+@tool("tools_catalog", "Daftar semua tool yang terdaftar, dikelompokkan per kategori.",
+      {"type": "object", "properties": {"kategori": {"type": "string"}}},
+      category="meta")
+async def tools_catalog(kategori: str = "") -> str:
+    cats = registry.categories()
+    out = []
+    for cat, names in sorted(cats.items()):
+        if kategori and cat != kategori:
+            continue
+        out.append(f"[{cat}] {', '.join(sorted(names))}")
+    return "\n".join(out) or "(tidak ada)"
+
+
+TOKEN_SPLIT = re.compile(r"[\s,]+")
+
+
+def _tokens(q: str) -> list[str]:
+    return [t for t in TOKEN_SPLIT.split((q or "").lower()) if t]
+
+
+@tool("tool_search", "Cari tool berdasarkan kata kunci (nama, deskripsi, kategori).",
+      {"type": "object", "properties": {
+          "query": {"type": "string"}, "limit": {"type": "integer"}},
+       "required": ["query"]}, category="meta")
+async def tool_search(query: str, limit: int = 12) -> str:
+    toks = _tokens(query)
+    scored = []
+    for spec in REGISTRY.values():
+        hay = f"{spec.name} {spec.description} {spec.category}".lower()
+        if toks and not any(t in hay for t in toks):
+            continue
+        score = sum((spec.name.lower() == t) * 3 + spec.name.lower().startswith(t) * 2
+                    for t in toks)
+        scored.append((score, spec))
+    scored.sort(key=lambda x: -x[0])
+    if not scored:
+        return f"(tidak ada tool cocok '{query}')"
+    rows = []
+    for _, spec in scored[:limit]:
+        req = spec.schema.get("required") or []
+        props = list((spec.schema.get("properties") or {}).keys())
+        rows.append(f"- {spec.name}  [{spec.category}]\n  {spec.description}\n"
+                    f"  parameter: {', '.join(props) or '-'}"
+                    f"{' (wajib: ' + ', '.join(req) + ')' if req else ''}")
+    return "\n".join(rows)
+
+
+@tool("tool_call", "Jalankan tool apa pun berdasarkan nama. args boleh objek atau JSON.",
+      {"type": "object", "properties": {
+          "name": {"type": "string"},
+          "args": {"type": "object"},
+          "args_json": {"type": "string"}},
+       "required": ["name"]}, danger="exec", category="meta")
+async def tool_call(name: str, args: dict | str | None = None, args_json: str = "", reason: str = "") -> str:
+    if name not in REGISTRY:
+        near = await tool_search(name, 5)
+        return f"ERROR: tool '{name}' tidak ada.\nMirip:\n{near}"
+    if isinstance(args, str):
+        try:
+            args = json.loads(args) if args.strip() else {}
+        except json.JSONDecodeError as exc:
+            return f"ERROR: args bukan JSON valid: {exc}"
+    payload: dict = dict(args or {})
+    if not payload and args_json:
+        try:
+            payload = json.loads(args_json)
+        except json.JSONDecodeError as exc:
+            return f"ERROR: args_json bukan JSON valid: {exc}"
+    if not isinstance(payload, dict):
+        return "ERROR: args harus objek"
+    return await registry.call(name, payload)
+
+
+@tool("selftest", "Periksa konsistensi semua tool: skema vs fungsi vs binary.",
+      {"type": "object", "properties": {"kategori": {"type": "string"}}},
+      category="meta")
+async def selftest(kategori: str = "") -> str:
+    bad, nobin, ok = [], [], 0
+    for name, spec in sorted(REGISTRY.items()):
+        if kategori and spec.category != kategori:
+            continue
+        problems = []
+        try:
+            sig = inspect.signature(spec.func)
+            params = sig.parameters
+            required = [p.name for p in params.values()
+                        if p.default is p.empty
+                        and p.kind in (p.POSITIONAL_OR_KEYWORD, p.KEYWORD_ONLY)]
+        except (TypeError, ValueError):
+            problems.append("signature tak terbaca")
+            required, params = [], {}
+        schema_req = set(spec.schema.get("required") or [])
+        ghost = schema_req - set(params)
+        if ghost:
+            problems.append(f"schema minta param hantu: {sorted(ghost)}")
+        missing = set(required) - schema_req
+        if missing:
+            problems.append(f"param wajib tak ada di schema: {sorted(missing)}")
+        if not spec.description.strip():
+            problems.append("deskripsi kosong")
+        if problems:
+            bad.append(f"{name}: {'; '.join(problems)}")
+            continue
+        binary = BIN.get(name)
+        if binary and not shutil.which(binary):
+            nobin.append(f"{name} -> {binary}")
+            continue
+        ok += 1
+    lines = [f"sehat: {ok}", f"bermasalah: {len(bad)}", f"binary hilang: {len(nobin)}"]
+    if bad:
+        lines.append("-- masalah --")
+        lines += [f"  {b}" for b in bad]
+    if nobin:
+        lines.append("-- binary belum ada --")
+        lines += [f"  {n}" for n in nobin]
+    return "\n".join(lines)
+
+
+# --- API yang dipakai ext.py ---
+
+class _ToolSpec:
+    def __init__(self, bin_name, desc, args, hint, category="ext",
+                 timeout=300, danger="safe"):
+        self.bin = bin_name
+        self.desc = desc
+        self.args = args
+        self.hint = hint
+        self.category = category
+        self.install = hint
+        self.timeout = timeout
+        self.danger = danger
+
+CATALOG = {
+    n: _ToolSpec(b, f"jalankan {b}", [], f"pasang binary '{b}'", "ext")
+    for n, b in BIN.items() if b
+}
+
+
+def names() -> list[str]:
+    return sorted(CATALOG)
+
+
+def install_hint(name: str = "") -> str:
+    e = CATALOG.get(name) or {}
+    return getattr(e, "hint", f"pasang binary untuk {name}")
+

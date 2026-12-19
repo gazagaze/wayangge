@@ -3,30 +3,25 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 import shutil
 import tempfile
+from pathlib import Path
 
 from darkcode.tools.base import get_ctx, tool
+from darkcode.tools.catalog import CATALOG, install_hint
+from darkcode.tools.catalog import names as catalog_names
 from darkcode.tools.wordlists import DIRS, SUBDOMAINS
 
-EXTERNAL = {
-    "nuclei": "go install -v github.com/projectdiscovery/nuclei/v3/cmd/nuclei@latest",
-    "ffuf": "go install -v github.com/ffuf/ffuf/v2@latest",
-    "subfinder": "go install -v github.com/projectdiscovery/subfinder/v2/cmd/subfinder@latest",
-    "httpx": "go install -v github.com/projectdiscovery/httpx/cmd/httpx@latest",
-    "sqlmap": "pipx install sqlmap",
-    "gobuster": "apt install gobuster",
-    "nikto": "apt install nikto",
-    "wpscan": "gem install wpscan",
-    "hydra": "apt install hydra",
-    "amass": "apt install amass",
-}
+EXTERNAL = {name: install_hint(name) for name in catalog_names()}
 
 TIMEOUT = 900
 
 
 def have(binary: str) -> bool:
-    return shutil.which(binary) is not None
+    from darkcode.tools.catalog import BIN
+    real = BIN.get(binary, binary)
+    return shutil.which(real) is not None
 
 
 async def _run(binary: str, args: list[str], timeout: int = TIMEOUT) -> tuple[int, str]:
@@ -43,9 +38,10 @@ async def _run(binary: str, args: list[str], timeout: int = TIMEOUT) -> tuple[in
 
 
 def _write_tmp(data: str, suffix: str) -> str:
-    with tempfile.NamedTemporaryFile("w", suffix=suffix, delete=False) as fh:
-        fh.write(data)
-    return fh
+    fh = tempfile.NamedTemporaryFile("w", suffix=suffix, delete=False)  # noqa: SIM115
+    fh.write(data)
+    fh.close()
+    return fh.name
 
 
 def _wordlist(words: list[str] | None, fallback: tuple[str, ...], suffix: str) -> str:
@@ -64,11 +60,42 @@ def _missing(binary: str) -> str:
             f"Atau pakai tool internal yang setara.")
 
 
-@tool("external_status", "Cek binary offensive mana yang tersedia.",
-      {"type": "object", "properties": {}}, category="ext")
-async def external_status() -> str:
-    rows = [f"{'ADA  ' if have(b) else 'TIDAK'} {b}" for b in EXTERNAL]
-    return "\n".join(rows)
+@tool("external_status", "Cek binary offensive per kategori, termasuk yang belum terpasang.",
+      {"type": "object", "properties": {
+          "missing": {"type": "boolean", "description": "tampilkan juga yang belum ada"},
+          "category": {"type": "string"}}, "required": []},
+      category="ext")
+async def external_status(missing: bool = False, category: str = "") -> str:
+    groups: dict[str, list[str]] = {}
+    ready = 0
+    for name, spec in CATALOG.items():
+        if category and spec.category != category:
+            continue
+        if have(name):
+            ready += 1
+            groups.setdefault(spec.category, []).append(f"ADA   {name}")
+        elif missing:
+            groups.setdefault(spec.category, []).append(f"TIDAK {name}  -> {spec.install}")
+
+    extra = sorted(n for n in _router_tools() if n not in CATALOG)
+    lines = [f"ringkas: {ready}/{len(CATALOG)} terpasang"]
+    for cat in sorted(groups):
+        lines.append(f"[{cat}]")
+        lines.extend(groups[cat])
+    if extra:
+        lines.append("[dipakai tool-router.yaml, belum di katalog]")
+        lines.extend(f"{'ADA  ' if have(n) else 'TIDAK'} {n}" for n in extra)
+    return "\n".join(lines)
+
+
+def _router_tools() -> set[str]:
+    path = Path("darkcode/tool-router.yaml")
+    if not path.is_file():
+        return set()
+    found: set[str] = set()
+    for block in re.findall(r"^\s*tool:\s*\[([^\]]+)\]", path.read_text(), re.MULTILINE):
+        found.update(item.strip() for item in block.split(",") if item.strip())
+    return found
 
 
 @tool("subfinder_enum", "Enumerasi subdomain via subfinder (passive, cepat).",
@@ -92,7 +119,7 @@ async def subfinder_enum(domain: str, recursive: bool = False, timeout: int = 30
           "targets": {"type": "array", "items": {"type": "string"}},
           "timeout": {"type": "integer"}}, "required": ["targets"]},
       danger="network", category="ext")
-async def httpx_probe(targets: list[str], timeout: int = 300) -> str:
+async def httpx_probe(targets: list[str] | None = None, timeout: int = 300, target=None, url=None) -> str:
     if not have("httpx"):
         return _missing("httpx")
     fh = _write_tmp("\n".join(targets), ".txt")

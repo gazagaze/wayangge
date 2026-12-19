@@ -1,18 +1,29 @@
-.venv/
-__pycache__/
-*.pyc
-.env
-.pytest_cache/
-.ruff_cache/
-dist/
-build/
-*.egg-info/
 
 # artifacts
-.repair/
-.DS_Store
+# backup manual
+*.bak.*
+*.egg-info/
 *.log
-.mypy_cache/
-.coverage
-htmlcov/
+*.orig
+*.pyc
+*.rej
 *.sqlite3
+.DS_Store
+.coverage
+.env
+.mypy_cache/
+.pytest_cache/
+.repair/
+.ruff_cache/
+.venv/
+.wy_backup/
+__pycache__/
+build/
+code.txt
+dist/
+dump.txt
+htmlcov/
+jwt_tool/
+part_*
+struktur.txt
+wtmp/
