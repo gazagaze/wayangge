@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# eksekusi terbatas, output JSON terstruktur, gak bisa nge-hang
+set -uo pipefail
+CMD="${1:?cmd}"; CAP="${2:-180}"
+T0=$(date +%s)
+OUT=$(timeout -k 5 "$CAP" bash -c "$CMD" 2>/tmp/shx.err); RC=$?
+ERR=$(head -c 4000 /tmp/shx.err); D=$(( $(date +%s) - T0 ))
+O=${OUT:0:3000}; [ ${#OUT} -gt 4000 ] && O="$O"$'\n...[potong]...\n'"${OUT: -1000}"
+jq -nc --arg c "$CMD" --argjson r "$RC" --argjson d "$D" --arg o "$O" --arg e "$ERR" \
+  '{cmd:$c,exit:$r,dur:$d,out:$o,err:$e}'
