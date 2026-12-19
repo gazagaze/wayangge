@@ -351,6 +351,8 @@ async def run_turn(provider: Provider, cfg, history: list[Message], system: str,
     try:
         # DIRECT MODE: tanpa LLM — planner + reflect + memory
         if getattr(cfg, "direct", False) and target:
+            if ctx is not None:
+                CTX.set(ctx)
             from darkcode.agent.memory_target import TargetMemory
             from darkcode.agent.planner import initial_plan
             from darkcode.agent.reflect import reflect
@@ -374,6 +376,7 @@ async def run_turn(provider: Provider, cfg, history: list[Message], system: str,
                     res = await asyncio.wait_for(
                         registry.call(step.action, params), 40)
                     step.result = res
+                    await emit("tool", f"[debug] {step.action} result len={len(res or "")} preview={repr((res or "")[:80])}")
                     step.status = "done"
                 except TimeoutError:
                     step.result = "(timeout)"
