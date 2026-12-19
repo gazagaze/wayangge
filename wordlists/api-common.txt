@@ -1,0 +1,17 @@
+.well-known
+actuator
+admin
+api
+api-docs
+config
+debug
+graphql
+health
+internal
+metrics
+openapi.json
+rest
+swagger
+v1
+v2
+v3
