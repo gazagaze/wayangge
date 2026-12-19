@@ -1,6 +1,12 @@
 #!/usr/bin/env python3
 """xp.py <teknik> <url> [param] [--timeout N] [--ctx JSON] [--no-record]"""
-import hashlib, json, os, pathlib, subprocess, sys, time
+import hashlib
+import json
+import os
+import pathlib
+import subprocess
+import sys
+import time
 
 S = pathlib.Path(__file__).resolve().parent
 K = pathlib.Path.home() / ".wayangge"
@@ -41,7 +47,7 @@ if st.get("403", 0) >= WALL:
 
 t0 = time.time()
 try:
-    p = subprocess.run(["bash", str(skrip), url, par], capture_output=True, text=True, timeout=cap)
+    p = subprocess.run(check=False, ["bash", str(skrip), url, par], capture_output=True, text=True, timeout=cap)
     out, rc = p.stdout, p.returncode
 except subprocess.TimeoutExpired:
     out, rc = "", 124
@@ -61,7 +67,7 @@ verified = None
 if yield_:
     ok = 0
     for _ in range(2):
-        v = subprocess.run(["bash", str(K / "bin" / "verify.sh"), tek, url, par],
+        v = subprocess.run(check=False, ["bash", str(K / "bin" / "verify.sh"), tek, url, par],
                            capture_output=True, text=True, timeout=90)
         if v.returncode == 0:
             ok += 1
@@ -70,9 +76,10 @@ if yield_:
         state = 1
 
 from darkcode.ml import playbook as _pb
+
 _c = {}
 try:
-    _c = json.loads(subprocess.run([sys.executable, str(S / "ctxcap.py"), url],
+    _c = json.loads(subprocess.run(check=False, [sys.executable, str(S / "ctxcap.py"), url],
                                    capture_output=True, text=True, timeout=40).stdout or "{}")
 except Exception:
     pass
@@ -101,7 +108,7 @@ if "--no-record" not in sys.argv:
         except Exception:
             pass
     else:
-        c = subprocess.run([sys.executable, str(S / "ctxcap.py"), url],
+        c = subprocess.run(check=False, [sys.executable, str(S / "ctxcap.py"), url],
                            capture_output=True, text=True, timeout=40)
         try:
             ctx = json.loads(c.stdout or "{}")
@@ -109,7 +116,7 @@ if "--no-record" not in sys.argv:
             ctx = {}
     ctx["param_kind"] = "numeric" if par and any(ch.isdigit() for ch in url.split(par + "=")[-1][:3]) else ctx.get("param_kind", "")
     try:
-        subprocess.run([sys.executable, str(S / "ml.py"), "record", tek,
+        subprocess.run(check=False, [sys.executable, str(S / "ml.py"), "record", tek,
                         ctx.get("lang", ""), str(rc), str(yield_), host,
                         "--ctx", json.dumps(ctx)] +
                        (["--verified"] if verified else []) +

@@ -10,7 +10,7 @@ import sqlite3
 import time
 import urllib.request
 
-from . import features, playbook, policy
+from . import features, policy
 from . import reward as reward_mod
 from .prior import PRIOR
 

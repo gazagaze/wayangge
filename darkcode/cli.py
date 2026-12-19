@@ -254,6 +254,7 @@ def main(argv=None) -> int:
     p.add_argument("--scan", action="store_true")
     p.add_argument("--resume", action="store_true", help="lanjut sesi/target lama")
     p.add_argument("--hack", action="store_true", help="mode hack")
+    p.add_argument("--direct", action="store_true", help="mode direct: tanpa LLM")
     p.add_argument("--deep", action="store_true", help="mode deep")
     a = p.parse_args(argv)
     cfg = _config(a.provider, a.perm, a.model)
