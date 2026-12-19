@@ -29,12 +29,13 @@ SQL_ERRORS = (
 async def dir_bruteforce(base: str, concurrency: int = 30,
                          words: list[str] | None = None) -> str:
     ctx = get_ctx()
+    verify_tls = getattr(getattr(ctx, "cfg", None), "verify_tls", True) if ctx else True
     base = base.rstrip("/")
     words = words or list(DIRS)
     sem = asyncio.Semaphore(concurrency)
     hits = []
 
-    async with httpx.AsyncClient(follow_redirects=False, verify=ctx.cfg.verify_tls,
+    async with httpx.AsyncClient(follow_redirects=False, verify=verify_tls,
                                  timeout=10, headers={"User-Agent": UA}) as c:
         async def probe(word: str):
             async with sem:
