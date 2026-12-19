@@ -5,15 +5,19 @@ import re
 
 from .planner import Step
 
-_SUB_RE = re.compile(r"\b([a-z0-9-]+(?:\.[a-z0-9-]+){1,})\b", re.IGNORECASE)
+_SUB_RE = re.compile(r"\b([a-z0-9-]+(?:\.[a-z0-9-]+){1,})\b", re.I)
 _URL_RE = re.compile(r"(https?://[^\s'\"<>]+)")
-_VULN_RE = re.compile(r"\[critical\]|\[high\]|CVE-\d{4}-\d+", re.IGNORECASE)
+_VULN_RE = re.compile(r"\[critical\]|\[high\]|CVE-\d{4}-\d+", re.I)
+_PATH_RE = re.compile(r"\b(\d{3})\s+\d+b?\s+(/[\w./-]+)", re.M)
+_HEADER_MISS_RE = re.compile(r"Hilang:\s*(.+)", re.I)
+_METHOD_RE = re.compile(r"^(GET|POST|PUT|DELETE|PATCH|OPTIONS|TRACE|HEAD)\s+(\d{3})", re.M)
 
 
 def reflect(step: Step, result: str) -> dict:
     findings = {"subdomains": [], "endpoints": [], "vulns": []}
     new_steps: list[Step] = []
 
+    # subdomain
     for m in _SUB_RE.findall(result or ""):
         low = m.lower()
         if low in findings["subdomains"]:
@@ -24,6 +28,7 @@ def reflect(step: Step, result: str) -> dict:
         new_steps.append(Step("recon", "httpx", low, {"host": low}))
         new_steps.append(Step("vuln_scan", "nuclei", low, {"url": f"https://{low}"}))
 
+    # endpoint (full URL)
     for m in _URL_RE.findall(result or ""):
         if m in findings["endpoints"]:
             continue
@@ -38,7 +43,7 @@ def reflect(step: Step, result: str) -> dict:
                 new_steps.append(Step("enum", "header_audit", full, {"url": full}))
                 new_steps.append(Step("vuln_scan", "nuclei", full, {"url": full}))
 
-    # method: GET 200, POST 404 -> catat
+    # method: GET 200, POST 404
     for method, code in _METHOD_RE.findall(result or ""):
         if code in ("200", "201", "204", "301", "302", "401", "403"):
             findings["endpoints"].append(f"{method} {step.target} -> {code}")
