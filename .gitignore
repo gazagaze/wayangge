@@ -1,4 +1,5 @@
 
+# PoC crawl target (jangan commit)
 # artifacts
 # backup manual
 # backup variants
@@ -45,6 +46,7 @@ jwt_tool/
 lab/*.db
 lab/*.log
 part_*
+poc/html/
 prestise.baliprov.dev/
 reports/
 resolvers.txt
