@@ -47,7 +47,7 @@ if st.get("403", 0) >= WALL:
 
 t0 = time.time()
 try:
-    p = subprocess.run(check=False, ["bash", str(skrip), url, par], capture_output=True, text=True, timeout=cap)
+    p = subprocess.run(["bash", str(skrip), url, par], capture_output=True, text=True, timeout=cap, check=False)
     out, rc = p.stdout, p.returncode
 except subprocess.TimeoutExpired:
     out, rc = "", 124
@@ -67,8 +67,8 @@ verified = None
 if yield_:
     ok = 0
     for _ in range(2):
-        v = subprocess.run(check=False, ["bash", str(K / "bin" / "verify.sh"), tek, url, par],
-                           capture_output=True, text=True, timeout=90)
+        v = subprocess.run(["bash", str(K / "bin" / "verify.sh"), tek, url, par],
+                           capture_output=True, text=True, timeout=90, check=False)
         if v.returncode == 0:
             ok += 1
     verified = True if ok == 2 else None
@@ -79,8 +79,8 @@ from darkcode.ml import playbook as _pb
 
 _c = {}
 try:
-    _c = json.loads(subprocess.run(check=False, [sys.executable, str(S / "ctxcap.py"), url],
-                                   capture_output=True, text=True, timeout=40).stdout or "{}")
+    _c = json.loads(subprocess.run([sys.executable, str(S / "ctxcap.py"), url],
+                                   capture_output=True, text=True, timeout=40, check=False).stdout or "{}")
 except Exception:
     pass
 _rules = [r for r in _pb.match("", _c) if tek in r["teknik"]]
@@ -108,20 +108,20 @@ if "--no-record" not in sys.argv:
         except Exception:
             pass
     else:
-        c = subprocess.run(check=False, [sys.executable, str(S / "ctxcap.py"), url],
-                           capture_output=True, text=True, timeout=40)
+        c = subprocess.run([sys.executable, str(S / "ctxcap.py"), url],
+                           capture_output=True, text=True, timeout=40, check=False)
         try:
             ctx = json.loads(c.stdout or "{}")
         except Exception:
             ctx = {}
     ctx["param_kind"] = "numeric" if par and any(ch.isdigit() for ch in url.split(par + "=")[-1][:3]) else ctx.get("param_kind", "")
     try:
-        subprocess.run(check=False, [sys.executable, str(S / "ml.py"), "record", tek,
+        subprocess.run([sys.executable, str(S / "ml.py"), "record", tek,
                         ctx.get("lang", ""), str(rc), str(yield_), host,
                         "--ctx", json.dumps(ctx)] +
                        (["--verified"] if verified else []) +
                        (["--state"] if state else []) + (["--dup"] if dup else []),
-                       capture_output=True, timeout=30)
+                       capture_output=True, timeout=30, check=False)
     except Exception as e:
         res["record_err"] = str(e)
 

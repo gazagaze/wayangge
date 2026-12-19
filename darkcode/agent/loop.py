@@ -63,7 +63,15 @@ def _resolve_target(ctx, cfg, history) -> str:
     for m in reversed(history or []):
         if getattr(m, "role", "") != "user":
             continue
-        hit = _T.search(getattr(m, "content", "") or "")
+        content = getattr(m, "content", "")
+        if isinstance(content, list):
+            content = " ".join(
+                b.get("text", "") if isinstance(b, dict) else str(b)
+                for b in content
+            )
+        elif not isinstance(content, str):
+            content = str(content)
+        hit = _T.search(content) if content else None
         if hit:
             return hit.group(0)
     return ""
@@ -244,8 +252,11 @@ async def run_turn(provider: Provider, cfg, history: list[Message], system: str,
     forced = 0
     used = 0
     seen: set = set()
-    budget = Budget(max_turns=_cap_override(cfg), max_tool_calls=300)
-    budget.start()
+    _cap = max_turns(cfg)
+    if getattr(cfg, "mode", "") in ("hack", "deep"):
+        _cap = max(_cap, 120)
+    bgt = Budget(max_turns=_cap, max_tool_calls=300)
+    bgt.start()
     target = _resolve_target(ctx, cfg, history)
 
     async def _call_rec(_name: str, _args: dict, _tmo: int) -> str:
@@ -330,14 +341,7 @@ async def run_turn(provider: Provider, cfg, history: list[Message], system: str,
             + "\n\n".join(hasil)[:4000]))
         await emit("tool", f"policy aktif — {used} langkah dijalankan harness")
     try:
-        _cap = max_turns(cfg)
-        if getattr(cfg, "mode", "") in ("hack", "deep"):
-            _cap = max(_cap, 120)
         for _ in range(_cap):
-            budget.turns += 1
-            if (reason := budget.exhausted()):
-                await emit("tool", f"budget habis: {reason}")
-                return last or f"(budget habis: {reason})"
             if callable(system):
                 try:
                     sys_use = system()
@@ -433,6 +437,10 @@ async def run_turn(provider: Provider, cfg, history: list[Message], system: str,
                 await emit("tool", f"panggilan sama berulang {reps + 1}x, berhenti")
                 return text or last
 
+            bgt.turns += 1
+            if (reason := bgt.exhausted()):
+                await emit("tool", f"budget habis: {reason}")
+                return last or f"(budget habis: {reason})"
         await emit("tool", f"max turns ({max_turns(cfg)}) tercapai")
         return last
     finally:
