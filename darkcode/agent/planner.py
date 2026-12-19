@@ -46,6 +46,10 @@ def initial_plan(target: str, tech: str = "") -> Plan:
         Step("recon", "wafw00f", target, {"url": url}),
         Step("recon", "header_audit", target, {"url": url}),
         Step("enum", "katana", target, {"url": url}),
+        Step("enum", "dir_bruteforce", target, {"url": url}),
+        Step("enum", "http_methods", target, {"url": url}),
+        Step("recon", "cors_check", target, {"url": url}),
+        Step("recon", "robots", target, {"url": url}),
         Step("vuln_scan", "nuclei", target, {"url": url}),
     ]
     return Plan(goal=f"assess {host}", target=target, steps=steps)
