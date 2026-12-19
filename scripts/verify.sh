@@ -1,0 +1,1 @@
+/home/gaze/.wayangge/verify/verify.sh

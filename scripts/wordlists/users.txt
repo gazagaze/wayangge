@@ -1,0 +1,8 @@
+admin
+administrator
+root
+test
+info
+support
+user
+gaze

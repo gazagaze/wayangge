@@ -1,0 +1,6 @@
+https://evil.ota
+//evil.ota
+/\evil.ota
+https:evil.ota
+////evil.ota
+https://evil.ota/%2F..%2F

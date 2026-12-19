@@ -1,0 +1,4 @@
+{"$ne":null}
+{"$gt":""}
+{"$regex":".*"}
+{"username":{"$ne":null},"password":{"$ne":null}}

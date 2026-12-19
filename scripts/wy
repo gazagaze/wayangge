@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+set +e
+R="$HOME/.wayangge"; S="$HOME/wayangge/scripts"
+case "${1:-help}" in
+  begin|status|close) shift; exec bash "$S/target.sh" "$@" ;;
+  xp) shift; exec python3 "$S/xp.py" "$@" ;;
+  ctx) shift; exec python3 "$S/ctxcap.py" "$@" ;;
+  verify) shift; exec bash "$R/bin/verify.sh" "$@" ;;
+  record) shift; exec python3 "$S/ml.py" record "$@" ;;
+  rank) shift; exec python3 "$S/ml.py" rank "$@" ;;
+  lessons) shift; exec python3 "$S/lessons.py" "$@" 2>/dev/null ;;
+  report) shift; exec bash "$R/bin/report.sh" "$@" ;;
+  takeover) shift; exec bash "$S/xp.d/takeover.sh" "$@" ;;
+  scope) cat "$HOME/.wayangge/run/$(cat "$HOME/.wayangge/current" 2>/dev/null)/scope.txt" 2>/dev/null || echo "scope.txt kosong" ;;
+  wildcard) shift; d="${1:?domain}"; r=$(openssl rand -hex 6);     a=$(dig +short "$r.$d" A | head -1); [ -n "$a" ] && echo "WILDCARD $r.$d -> $a" || echo "tidak ada wildcard" ;;
+  router) grep -A2 'signal:' "$HOME/wayangge/tool-router.yaml" | grep -E 'signal|mode' ;;
+  *) sed -n '1,40p' "$R/skills/wy.md" 2>/dev/null || echo "wy begin|xp|verify|ctx|record|rank|close|report|takeover" ;;
+  *) exec "${PY:-python3}" -m darkcode.cli "$@" ;;
+esac
