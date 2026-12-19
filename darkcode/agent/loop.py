@@ -363,20 +363,24 @@ async def run_turn(provider: Provider, cfg, history: list[Message], system: str,
                 step.status = "running"
                 await emit("tool", f"[{step.phase}] {step.action} -> {step.target}")
                 try:
-                    params = dict(step.params)
                     spec = registry.get(step.action)
-                    if spec:
-                        req = spec.schema.get("required") or []
-                        _base = target if target.startswith(("http://", "https://")) else f"https://{target}"
-                        for r in req:
-                            params.setdefault(r, {"url": _base, "base": _base,
-                                                  "host": target, "domain": target,
-                                                  "target": target, "value": target,
-                                                  "path": "."}.get(r, target))
+                    req = (spec.schema.get("required") or []) if spec else []
+                    _base = target if target.startswith(("http://", "https://")) else f"https://{target}"
+                    _vals = {"url": _base, "base": _base,
+                             "host": target, "domain": target,
+                             "target": target, "value": target,
+                             "path": ".", "args": [ _base ]}
+                    _props = (spec.schema.get("properties") or {}) if spec else {}
+                    if req:
+                        params = {r: _vals.get(r, target) for r in req}
+                    elif "args" in _props:
+                        # binary tool (whatweb, wafw00f, katana, nuclei, dll)
+                        params = {"args": [_base]}
+                    else:
+                        params = dict(step.params)
                     res = await asyncio.wait_for(
                         registry.call(step.action, params), 40)
                     step.result = res
-                    await emit("tool", f"[debug] {step.action} result len={len(res or "")} preview={repr((res or "")[:80])}")
                     step.status = "done"
                 except TimeoutError:
                     step.result = "(timeout)"
