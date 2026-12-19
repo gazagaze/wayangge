@@ -260,6 +260,7 @@ def main(argv=None) -> int:
     cfg = _config(a.provider, a.perm, a.model)
     cfg.permissions = "ask" if getattr(a, "ask", False) else "auto"
     cfg.resume = a.resume
+    cfg.direct = bool(getattr(a, "direct", False))
     cfg.mode = "deep" if getattr(a,"deep",False) else "scan" if getattr(a,"scan",False) else "hack"
     cfg.mode_forced = bool(getattr(a,"hack",False) or getattr(a,"deep",False) or getattr(a,"scan",False))
     os.environ["WY_MODE"] = cfg.mode

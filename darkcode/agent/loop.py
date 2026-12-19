@@ -341,6 +341,58 @@ async def run_turn(provider: Provider, cfg, history: list[Message], system: str,
             + "\n\n".join(hasil)[:4000]))
         await emit("tool", f"policy aktif — {used} langkah dijalankan harness")
     try:
+        # DIRECT MODE: tanpa LLM — planner + reflect + memory
+        if getattr(cfg, "direct", False) and target:
+            from darkcode.agent.planner import initial_plan
+            from darkcode.agent.reflect import reflect
+            from darkcode.agent.memory_target import TargetMemory
+            plan = initial_plan(target)
+            mem = TargetMemory(target)
+            await emit("tool", f"direct mode: {len(plan.steps)} langkah awal")
+            while (step := plan.next_step()) and not bgt.exhausted():
+                step.status = "running"
+                await emit("tool", f"[{step.phase}] {step.action} -> {step.target}")
+                try:
+                    params = dict(step.params)
+                    spec = registry.get(step.action)
+                    if spec:
+                        req = spec.schema.get("required") or []
+                        for r in req:
+                            params.setdefault(r, {"url": f"https://{target}", "host": target,
+                                                  "domain": target, "target": target,
+                                                  "value": target, "path": "."}.get(r, target))
+                    res = await asyncio.wait_for(
+                        registry.call(step.action, params), 40)
+                    step.result = res
+                    step.status = "done"
+                except TimeoutError:
+                    step.result = "(timeout)"
+                    step.status = "failed"
+                    step.attempts += 1
+                except Exception as e:
+                    step.result = f"(gagal: {type(e).__name__}: {e})"
+                    step.status = "failed"
+                    step.attempts += 1
+                bgt.tool_calls += 1
+                bgt.turns += 1
+                # reflect: extract findings → step reaktif
+                if step.status == "done":
+                    refl = reflect(step, step.result)
+                    for ns in refl["new_steps"]:
+                        plan.add_reactive(ns)
+                    for k in ("subdomains", "endpoints", "vulns"):
+                        for v in refl["findings"].get(k, []):
+                            mem.add(k, v)
+                # budget check
+                if (reason := bgt.exhausted()):
+                    await emit("tool", f"direct budget habis: {reason}")
+                    break
+            mem.set_phase("done")
+            summary = f"## Direct mode selesai — {len(plan.steps)} langkah\n"
+            summary += f"subdomains: {len(mem.data.get('subdomains', []))}\n"
+            summary += f"endpoints: {len(mem.data.get('endpoints', []))}\n"
+            summary += f"vulns: {len(mem.data.get('vulns', []))}\n"
+            return summary
         for _ in range(_cap):
             if callable(system):
                 try:
@@ -431,6 +483,22 @@ async def run_turn(provider: Provider, cfg, history: list[Message], system: str,
                 if res.startswith("ERROR"):
                     failed = True
                 history.append(Message("tool", res, tool_call_id=c.id, name=c.name))
+                # reflect: extract findings → memory + step reaktif
+                try:
+                    from darkcode.agent.reflect import reflect
+                    from darkcode.agent.planner import Step
+                    from darkcode.agent.memory_target import TargetMemory
+                    if target:
+                        refl = reflect(Step(c.name, c.name, target), res)
+                        mem = TargetMemory(target)
+                        for k in ("subdomains", "endpoints", "vulns"):
+                            for v in refl["findings"].get(k, []):
+                                mem.add(k, v)
+                        if refl["new_steps"]:
+                            _ns = ", ".join(f"{x.action}->{x.target}" for x in refl["new_steps"][:3])
+                            await emit("tool", f"reflect: {_ns}")
+                except Exception:
+                    pass
 
             budget = ERROR_RETRIES if failed else REPEAT_LIMIT - 1
             if reps >= budget:
