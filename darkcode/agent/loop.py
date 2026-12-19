@@ -365,10 +365,12 @@ async def run_turn(provider: Provider, cfg, history: list[Message], system: str,
                     spec = registry.get(step.action)
                     if spec:
                         req = spec.schema.get("required") or []
+                        _base = target if target.startswith(("http://", "https://")) else f"https://{target}"
                         for r in req:
-                            params.setdefault(r, {"url": f"https://{target}", "host": target,
-                                                  "domain": target, "target": target,
-                                                  "value": target, "path": "."}.get(r, target))
+                            params.setdefault(r, {"url": _base, "base": _base,
+                                                  "host": target, "domain": target,
+                                                  "target": target, "value": target,
+                                                  "path": "."}.get(r, target))
                     res = await asyncio.wait_for(
                         registry.call(step.action, params), 40)
                     step.result = res
