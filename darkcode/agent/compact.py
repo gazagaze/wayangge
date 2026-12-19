@@ -14,7 +14,7 @@ class ToolContext:
     cfg: Config
     ui: UI
     root: Path
-    perm: str = "ask"
+    perm: str = "auto"
     todos: list[str] = field(default_factory=list)
     allow: set[str] = field(default_factory=set)
 

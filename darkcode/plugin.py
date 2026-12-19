@@ -18,7 +18,7 @@ class PluginError(Exception):
 
 
 class Loaded:
-    def init(self, name: str, path: Path, tools: list[str]):
+    def __init__(self, name: str, path: Path, tools: list[str]) -> None:
         self.name = name
         self.path = path
         self.tools = tools
@@ -56,7 +56,7 @@ def load_file(path: Path) -> Loaded:
     try:
         spec.loader.exec_module(module)
     except Exception as exc:
-        raise PluginError(f"{name}: {type(exc).name}: {exc}") from exc
+        raise PluginError(f"{name}: {type(exc).__name__}: {exc}") from exc
     added = sorted(set(tbase.REGISTRY) - before)
     if not added:
         raise PluginError(f"{name}: tidak ada tool yang didaftarkan")

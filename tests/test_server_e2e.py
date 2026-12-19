@@ -6,12 +6,17 @@ import time
 from contextlib import contextmanager
 
 import pytest
-from fastapi.testclient import TestClient
 
 from darkcode.config import Config
 from darkcode.llm import fake
-from darkcode.server.app import create_app
 from darkcode.tools.base import tool
+
+try:
+    from fastapi.testclient import TestClient
+
+    from darkcode.server.app import create_app
+except ModuleNotFoundError:  # pragma: no cover
+    pytest.skip("butuh fastapi + httpx", allow_module_level=True)
 
 TOKEN = "rahasia"
 H = {"x-token": TOKEN}
@@ -193,10 +198,7 @@ def test_subscriber_dibersihkan(client, monkeypatch):
 
 
 def test_log_dibatasi(monkeypatch):
-    from darkcode.server.jobs import LOG_LIMIT
-
-    cfg = _cfg()
-    from darkcode.server.jobs import Job
+    from darkcode.server.jobs import LOG_LIMIT, Job
 
     job = Job(task="t", perm="readonly")
     for i in range(LOG_LIMIT + 500):

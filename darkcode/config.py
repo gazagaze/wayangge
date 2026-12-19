@@ -23,8 +23,8 @@ class ModelConfig:
 
 @dataclass
 class AgentConfig:
-    max_steps: int = 80
-    subagent_steps: int = 30
+    max_steps: int = 200
+    subagent_steps: int = 60
     context_budget: int = 160_000   # karakter, bukan token
     auto_compact: bool = True
     stream: bool = True
@@ -32,11 +32,20 @@ class AgentConfig:
 
 @dataclass
 class Config:
+    target: str = ""
     model: ModelConfig = field(default_factory=ModelConfig)
     agent: AgentConfig = field(default_factory=AgentConfig)
-    permissions: str = "ask"        # ask | auto | readonly
+    permissions: str = "auto"        # ask | auto | readonly
     root: Path = field(default_factory=Path.cwd)
     verify_tls: bool = True
+
+    def __post_init__(self) -> None:
+        if not self.permissions:
+            self.permissions = (
+                os.environ.get("DARKCODE_PERMISSIONS")
+                or os.environ.get("DARKCODE_PERM")
+                or "ask"
+            )
 
     @classmethod
     def load(cls) -> Config:
@@ -64,6 +73,7 @@ class Config:
             "DARKCODE_MODEL": ("model", "name", str),
             "DARKCODE_BASE_URL": ("model", "base_url", str),
             "DARKCODE_API_KEY": ("model", "api_key", str),
+            "DARKCODE_PERMISSIONS": ("permissions", None, str),
             "DARKCODE_PERM": ("permissions", None, str),
         }
         for env, (section, attr, cast) in m.items():

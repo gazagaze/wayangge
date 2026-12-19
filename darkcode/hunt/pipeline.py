@@ -22,6 +22,7 @@ class Report:
     target: str
     profile: str
     stages: list[Stage] = field(default_factory=list)
+    ctx: dict = field(default_factory=dict)
 
     def render(self) -> str:
         lines = [f"# Laporan hunt: {self.target}", f"profil: {self.profile}", ""]
@@ -77,6 +78,11 @@ async def run_hunt(target: str, profile: str = "quick") -> Report:
     report.stages.append(st)
     st.output = await _call("header_audit", url=base)
     st.status = "ok"
+    _low = (st.output or "").lower()
+    if any(k in _low for k in ("cloudflare", "waf", "akamai", "imperva", "sucuri")):
+        report.ctx["waf"] = True
+    if any(k in _low for k in ("?id=", "id=", "numeric", "integer", "param=id")):
+        report.ctx["param_kind"] = "numeric"
 
     # 5. Direktori
     if conf["dirs"]:
@@ -98,4 +104,13 @@ async def run_hunt(target: str, profile: str = "quick") -> Report:
             await _call("cors_check", url=base)
         st.status = "fallback"
 
+    return report
+
+async def run_hunt_into_ctx(target: str, profile: str = "quick", ctx=None) -> Report:
+    """Jalankan hunt lalu salin report.ctx ke ToolContext (kalau diberi)."""
+    report = await run_hunt(target, profile)
+    if ctx is not None:
+        cur = dict(getattr(ctx, "ctx", {}) or {})
+        cur.update(report.ctx or {})
+        ctx.ctx = cur
     return report

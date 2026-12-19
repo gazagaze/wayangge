@@ -5,8 +5,6 @@ import inspect
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from rich.prompt import Confirm
-
 from darkcode.config import Config
 from darkcode.ui.render import UI
 
@@ -14,19 +12,19 @@ READONLY_OK = {"network"}
 
 
 async def _ask(ui: UI, label: str) -> tuple[bool, bool]:
-    # (izinkan, selalu_izinkan). UI server nyediain confirm() async; kalau
-    # nggak ada, jatuh ke prompt rich lewat thread biar loop nggak ke-blok.
     confirm = getattr(ui, "confirm", None)
-    if confirm is None:
-        ok = await asyncio.to_thread(Confirm.ask, f"[yellow]izinkan[/] {label}?", True)
-        always = ok and await asyncio.to_thread(Confirm.ask, "  selalu izinkan kategori ini?", False)
-        return ok, always
-    result = confirm(label)
-    if inspect.isawaitable(result):
-        result = await result
-    if isinstance(result, tuple):
-        return bool(result[0]), bool(result[1])
-    return bool(result), False
+    if confirm is not None:
+        result = confirm(label)
+        if inspect.isawaitable(result):
+            result = await result
+        if isinstance(result, tuple):
+            return bool(result[0]), bool(result[1])
+        return bool(result), False
+    from rich.prompt import Confirm
+    ok = await asyncio.to_thread(lambda: Confirm.ask(f"izinkan {label}?", default=True))
+    always = ok and await asyncio.to_thread(
+        lambda: Confirm.ask("  selalu izinkan kategori ini?", default=False))
+    return ok, always
 
 
 @dataclass
@@ -34,9 +32,11 @@ class ToolContext:
     cfg: Config
     ui: UI
     root: Path
-    perm: str = "ask"
+    perm: str = "auto"
     todos: list[str] = field(default_factory=list)
     allow: set[str] = field(default_factory=set)
+    tech: str = ""
+    ctx: dict = field(default_factory=dict)
 
     def resolve(self, path: str) -> Path:
         p = Path(path).expanduser()

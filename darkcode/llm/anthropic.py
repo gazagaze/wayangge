@@ -2,114 +2,55 @@ from __future__ import annotations
 
 import json
 import uuid
-from collections.abc import AsyncIterator
-from typing import Any
 
 import httpx
 
-from darkcode.llm.base import Message, Provider, ToolCall, Usage
-
-API_VERSION = "2023-06-01"
+from darkcode.llm.base import Provider, ToolCall
 
 
 class AnthropicProvider(Provider):
     name = "anthropic"
-
-    def __init__(self, cfg) -> None:
+    def __init__(self, cfg, verify: bool = True) -> None:
         self.cfg = cfg
         self.client = httpx.AsyncClient(
-            base_url=cfg.base_url or "https://api.anthropic.com",
-            timeout=httpx.Timeout(600.0, connect=20.0),
-            verify=cfg.verify_tls,
-            headers={
-                "x-api-key": cfg.api_key,
-                "anthropic-version": API_VERSION,
-                "content-type": "application/json",
-            },
-        )
+            base_url=(cfg.base_url or "https://api.anthropic.com").rstrip("/"),
+            timeout=httpx.Timeout(cfg.timeout, connect=20.0), verify=verify,
+            headers={"x-api-key": cfg.api_key, "anthropic-version": "2023-06-01",
+                     "content-type": "application/json"})
 
-    async def stream(
-        self,
-        system: str,
-        messages: list[Message],
-        tools: list[dict] | None = None,
-        **kwargs: Any,
-    ) -> AsyncIterator[dict]:
-        payload: dict[str, Any] = {
-            "model": kwargs.get("model") or self.cfg.model,
-            "max_tokens": kwargs.get("max_tokens") or self.cfg.max_tokens,
-            "temperature": kwargs.get("temperature", 0.2),
-            "system": system,
-            "messages": [m.as_dict() if isinstance(m, Message) else m for m in messages],
-            "stream": True,
-        }
+    async def stream(self, system, messages, tools=None, **kw):
+        payload = {"model": self.cfg.name, "max_tokens": self.cfg.max_tokens,
+                   "temperature": self.cfg.temperature, "system": system,
+                   "messages": [m.to_anthropic() for m in messages], "stream": True}
         if tools:
-            payload["tools"] = tools
-
-        slots: dict[int, dict] = {}
-        text: list[str] = []
-        usage = Usage()
-
-        async with self.client.stream("POST", "/v1/messages", json=payload) as resp:
-            if resp.status_code >= 400:
-                body = await resp.aread()
-                detail = body.decode("utf-8", "replace")
-                yield {"type": "final", "text": f"[http {resp.status_code}] {detail}", "tool_calls": [], "usage": usage}
-                return
-
-            async for line in resp.aiter_lines():
-                if not line.startswith("data:"):
-                    continue
+            payload["tools"] = [{"name": t["name"], "description": t.get("description", ""),
+                                 "input_schema": t.get("input_schema", {"type": "object"})}
+                                for t in tools]
+        slots: dict[int, dict] = {}; text: list[str] = []
+        async with self.client.stream("POST", "/v1/messages", json=payload) as r:
+            if r.status_code >= 400:
+                raise RuntimeError(f"HTTP {r.status_code}: {(await r.aread()).decode()[:1500]}")
+            async for line in r.aiter_lines():
+                if not line.startswith("data:"): continue
                 raw = line[5:].strip()
-                if not raw or raw == "[DONE]":
-                    continue
-                try:
-                    event = json.loads(raw)
-                except json.JSONDecodeError:
-                    continue
+                try: ev = json.loads(raw)
+                except json.JSONDecodeError: continue
+                t = ev.get("type")
+                if t == "content_block_start" and (ev.get("content_block") or {}).get("type") == "tool_use":
+                    b = ev["content_block"]
+                    slots[ev["index"]] = {"id": b.get("id", ""), "name": b.get("name", ""), "args": ""}
+                elif t == "content_block_delta":
+                    d = ev.get("delta") or {}
+                    if d.get("type") == "text_delta" and d.get("text"):
+                        text.append(d["text"]); yield {"type": "delta", "text": d["text"]}
+                    elif d.get("type") == "input_json_delta" and ev["index"] in slots:
+                        slots[ev["index"]]["args"] += d.get("partial_json", "")
+        calls = []
+        for s in slots.values():
+            if not s["name"]: continue
+            try: args = json.loads(s["args"] or "{}")
+            except json.JSONDecodeError: args = {}
+            calls.append(ToolCall(s["id"] or f"call_{uuid.uuid4().hex[:10]}", s["name"], args))
+        yield {"type": "final", "text": "".join(text), "tool_calls": calls}
 
-                kind = event.get("type")
-                if kind == "message_start":
-                    u = (event.get("message") or {}).get("usage") or {}
-                    usage.input_tokens = u.get("input_tokens", 0)
-                elif kind == "content_block_start":
-                    block = event.get("content_block") or {}
-                    if block.get("type") == "tool_use":
-                        slots[event["index"]] = {
-                            "id": block.get("id", ""),
-                            "name": block.get("name", ""),
-                            "args": "",
-                        }
-                elif kind == "content_block_delta":
-                    delta = event.get("delta") or {}
-                    if delta.get("type") == "text_delta":
-                        chunk = delta.get("text", "")
-                        if chunk:
-                            text.append(chunk)
-                            yield {"type": "delta", "text": chunk}
-                    elif delta.get("type") == "input_json_delta":
-                        slot = slots.get(event["index"])
-                        if slot is not None:
-                            slot["args"] += delta.get("partial_json", "")
-                elif kind == "message_delta":
-                    u = event.get("usage") or {}
-                    if "output_tokens" in u:
-                        usage.output_tokens = u["output_tokens"]
-                elif kind == "error":
-                    err = event.get("error") or {}
-                    yield {"type": "delta", "text": f"\n[stream error] {err.get('message', err)}"}
-
-        calls: list[ToolCall] = []
-        for slot in slots.values():
-            if not slot["name"]:
-                continue
-            try:
-                args = json.loads(slot["args"] or "{}")
-            except json.JSONDecodeError:
-                args = {}
-            calls.append(ToolCall(slot["id"] or f"call_{uuid.uuid4().hex[:10]}", slot["name"], args))
-
-        yield {"type": "final", "text": "".join(text), "tool_calls": calls, "usage": usage}
-
-    async def close(self) -> None:
-        await self.client.aclose()
+    async def close(self): await self.client.aclose()

@@ -14,7 +14,7 @@ def test_one_line():
 
 async def test_registry_unknown():
     out = await Registry().call("nope", {})
-    assert out.startswith("error: unknown tool")
+    assert out.startswith("ERROR: unknown tool")
 
 
 async def test_registry_roundtrip():
