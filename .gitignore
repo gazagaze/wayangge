@@ -3,6 +3,7 @@
 # backup manual
 # backup variants
 # backup variants (bak, bak2, bak3, ...)
+# lab runtime
 # misc junk
 # secrets & target data
 *.bak
@@ -30,6 +31,7 @@
 [exit
 __pycache__/
 apikey.txt
+bin/
 build/
 cj.txt
 code.txt
@@ -40,6 +42,8 @@ htmlcov/
 js*.txt
 jslist.txt
 jwt_tool/
+lab/*.db
+lab/*.log
 part_*
 prestise.baliprov.dev/
 reports/
