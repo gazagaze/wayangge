@@ -1,0 +1,1 @@
+{"target":"dvwa","tech":["php","apache","lamp"],"expect":["sqli","xssinject","lfi","upload","csrf","brute"]}

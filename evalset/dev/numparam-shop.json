@@ -1,0 +1,1 @@
+{"target":"shop-numparam","tech":["php","mysql"],"ctx":{"param_kind":"numeric"},"expect":["sqli","nosql","param","ssrf","xssinject"]}

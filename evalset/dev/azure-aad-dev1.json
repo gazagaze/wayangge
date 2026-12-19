@@ -1,0 +1,1 @@
+{"target":"portal-aad-dev1","tech":"azure,aad,oauth","ctx":{},"expect":["jwtattack","redirect","api","token"]}

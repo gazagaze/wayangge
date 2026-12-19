@@ -1,0 +1,1 @@
+{"target":"aspnet","tech":["iis","aspx","webforms"],"expect":["method","param","sqli","xssinject"]}

@@ -1,0 +1,1 @@
+{"target":"cdn-bucket-dev1","tech":"s3,bucket,storage","ctx":{},"expect":["blob","secret"]}

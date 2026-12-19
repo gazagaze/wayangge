@@ -1,0 +1,38 @@
+"""Thompson sampling: prior pesimis buat arm asing, floor 1 slot di posisi 2."""
+from __future__ import annotations
+
+import math
+
+MIN_N = 2
+FORCE_UNTIL = 60
+FORCE_SLOTS = 1
+FORCE_AT = 1
+UNSUPPORTED = (1.0, 4.0)
+PRIOR_W = 2.0
+LOG_BONUS = 0.008
+EVIDENCE_BONUS = 0.18
+
+def blend(a: float, b: float, n: float, pa: float, pb: float) -> tuple[float, float]:
+    w = min(PRIOR_W / (1.0 + n), 1.0)
+    return pa * w + a * (1 - w), pb * w + b * (1 - w)
+
+def force_budget(total_n: int) -> int:
+    return FORCE_SLOTS if total_n < FORCE_UNTIL else 0
+
+def score(a: float, b: float, n: float, rng) -> float:
+    bukti = EVIDENCE_BONUS * min(1.0, math.log1p(n) / math.log1p(20)) if n else 0.0
+    return (rng.betavariate(max(a, 1e-3), max(b, 1e-3))
+            + LOG_BONUS * math.log1p(n) + bukti)
+
+def rank(rows: dict, n: int, rng, total_n: int = 0, preferred=()) -> list[str]:
+    budget = force_budget(total_n)
+    cold = [t for t, (_, _, c) in rows.items() if c < MIN_N and t not in preferred]
+    if budget and not cold:
+        cold = [t for t, (_, _, c) in rows.items() if c < MIN_N]
+    forced = rng.sample(cold, min(len(cold), budget)) if budget and cold else []
+    rest = [(score(a, b, c, rng), t) for t, (a, b, c) in rows.items() if t not in forced]
+    rest.sort(reverse=True)
+    out = [t for _, t in rest]
+    for i, f in enumerate(forced):
+        out.insert(min(FORCE_AT + i, len(out)), f)
+    return out[:n]

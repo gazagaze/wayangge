@@ -1,0 +1,1 @@
+{"target":"jira-old","tech":["jira","atlassian","java"],"expect":["swagger","api","param","ssrf","cors"]}

@@ -1,0 +1,1 @@
+{"target":"waf-fronted","tech":["nginx"],"ctx":{"waf":true},"expect":["waf","cache","hostheader","method","param"]}

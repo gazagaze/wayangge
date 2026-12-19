@@ -1,0 +1,1 @@
+{"target":"sso-keycloak-dev2","tech":"keycloak,oidc","ctx":{},"expect":["jwtattack","token","redirect","api"]}

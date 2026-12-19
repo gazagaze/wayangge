@@ -1,15 +1,25 @@
 
 # artifacts
 # backup manual
-*.bak.*
+# backup variants
+# backup variants (bak, bak2, bak3, ...)
+# misc junk
+# secrets & target data
+*.bak
+*.bak*
+*.bak[0-9]
+*.bak[0-9][0-9]
 *.egg-info/
 *.log
 *.orig
 *.pyc
 *.rej
 *.sqlite3
+*~ 
+-y/
 .DS_Store
 .coverage
+.darkcode/
 .env
 .mypy_cache/
 .pytest_cache/
@@ -17,13 +27,23 @@
 .ruff_cache/
 .venv/
 .wy_backup/
+[exit
 __pycache__/
+apikey.txt
 build/
+cj.txt
 code.txt
 dist/
 dump.txt
+hdr*.txt
 htmlcov/
+js*.txt
+jslist.txt
 jwt_tool/
 part_*
+prestise.baliprov.dev/
+reports/
+resolvers.txt
+runs/
 struktur.txt
 wtmp/

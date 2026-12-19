@@ -1,0 +1,1 @@
+{"target":"s3-bucket","tech":["s3","aws","bucket"],"expect":["blob","secret","api","ssrf","cors"]}
