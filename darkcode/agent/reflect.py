@@ -36,7 +36,12 @@ def reflect(step: Step, result: str) -> dict:
 
     # path dari dir_bruteforce: "200 44b /media" -> endpoint
     for code, path in _PATH_RE.findall(result or ""):
-        full = f"https://{step.target}{path}" if not path.startswith("http") else path
+        if path.startswith("http"):
+            full = path
+        elif step.target.startswith(("http://", "https://")):
+            full = step.target.rstrip("/") + path
+        else:
+            full = f"https://{step.target}{path}"
         if full not in findings["endpoints"]:
             findings["endpoints"].append(full)
             if code in ("200", "201", "204", "301", "302", "401", "403"):
