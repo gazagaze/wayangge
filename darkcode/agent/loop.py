@@ -52,6 +52,8 @@ def _is_refusal(text: str) -> bool:
 
 
 def _resolve_target(ctx, cfg, history) -> str:
+    import sys as _sys; print(f"[_resolve_target] ctx={type(ctx).__name__} cfg.target={getattr(cfg, 'target', '?')!r} history_len={len(history or [])}", file=_sys.stderr)
+    # DEBUG _resolve_target
     for src in (ctx, getattr(ctx, "cfg", None), cfg):
         v = getattr(src, "target", "") if src is not None else ""
         if v:

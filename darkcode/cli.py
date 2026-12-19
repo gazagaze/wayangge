@@ -44,6 +44,8 @@ def _config(provider=None, perm=None, model=None):
         or os.environ.get("DARKCODE_PERM")
         or cfg.permissions
     )
+    if not hasattr(cfg, 'target'):
+        cfg.target = ''
     return cfg
 
 
