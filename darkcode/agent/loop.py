@@ -268,7 +268,7 @@ async def run_turn(provider: Provider, cfg, history: list[Message], system: str,
         except Exception as _e:  
             return f"(gagal: {type(_e).__name__})"
     hasil: list[str] = []
-    if target and getattr(cfg, "mode", "") in ("hack", "deep"):
+    if target and getattr(cfg, "mode", "") in ("hack", "deep") and not getattr(cfg, "direct", False):
         url = target if target.startswith("http") else "https://" + target
         langkah = [
             _forced_cmd(cfg, target),
