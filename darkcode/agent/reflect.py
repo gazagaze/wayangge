@@ -29,6 +29,25 @@ def reflect(step: Step, result: str) -> dict:
             continue
         findings["endpoints"].append(m)
 
+    # path dari dir_bruteforce: "200 44b /media" -> endpoint
+    for code, path in _PATH_RE.findall(result or ""):
+        full = f"https://{step.target}{path}" if not path.startswith("http") else path
+        if full not in findings["endpoints"]:
+            findings["endpoints"].append(full)
+            if code in ("200", "201", "204", "301", "302", "401", "403"):
+                new_steps.append(Step("enum", "header_audit", full, {"url": full}))
+                new_steps.append(Step("vuln_scan", "nuclei", full, {"url": full}))
+
+    # method: GET 200, POST 404 -> catat
+    for method, code in _METHOD_RE.findall(result or ""):
+        if code in ("200", "201", "204", "301", "302", "401", "403"):
+            findings["endpoints"].append(f"{method} {step.target} -> {code}")
+
+    # header hilang -> vuln low
+    m = _HEADER_MISS_RE.search(result or "")
+    if m:
+        findings["vulns"].append(f"header hilang: {m.group(1)[:80]}")
+
     if _VULN_RE.search(result or ""):
         findings["vulns"].append(result[:200])
         new_steps.append(Step("exploit", "nuclei", step.target,
