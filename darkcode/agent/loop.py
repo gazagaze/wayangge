@@ -343,9 +343,9 @@ async def run_turn(provider: Provider, cfg, history: list[Message], system: str,
     try:
         # DIRECT MODE: tanpa LLM — planner + reflect + memory
         if getattr(cfg, "direct", False) and target:
+            from darkcode.agent.memory_target import TargetMemory
             from darkcode.agent.planner import initial_plan
             from darkcode.agent.reflect import reflect
-            from darkcode.agent.memory_target import TargetMemory
             plan = initial_plan(target)
             mem = TargetMemory(target)
             await emit("tool", f"direct mode: {len(plan.steps)} langkah awal")
@@ -485,9 +485,9 @@ async def run_turn(provider: Provider, cfg, history: list[Message], system: str,
                 history.append(Message("tool", res, tool_call_id=c.id, name=c.name))
                 # reflect: extract findings → memory + step reaktif
                 try:
-                    from darkcode.agent.reflect import reflect
-                    from darkcode.agent.planner import Step
                     from darkcode.agent.memory_target import TargetMemory
+                    from darkcode.agent.planner import Step
+                    from darkcode.agent.reflect import reflect
                     if target:
                         refl = reflect(Step(c.name, c.name, target), res)
                         mem = TargetMemory(target)
