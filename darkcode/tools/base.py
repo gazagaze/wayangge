@@ -71,9 +71,6 @@ class Registry:
         """Semua tool (dict keys) — untuk kompatibilitas."""
         return self._tools.keys() if isinstance(self._tools, dict) else self._tools
 
-    def names(self) -> list[str]:
-        return list(self._tools.keys()) if isinstance(self._tools, dict) else list(self._tools)
-
     def __contains__(self, n):
         return n in self._tools
 
