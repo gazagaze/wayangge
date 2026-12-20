@@ -66,6 +66,14 @@ class Registry:
     def get(self, name):
         return self._tools.get(name)
 
+    @property
+    def tools(self):
+        """Semua tool (dict keys) — untuk kompatibilitas."""
+        return self._tools.keys() if isinstance(self._tools, dict) else self._tools
+
+    def names(self) -> list[str]:
+        return list(self._tools.keys()) if isinstance(self._tools, dict) else list(self._tools)
+
     def __contains__(self, n):
         return n in self._tools
 
