@@ -5,12 +5,12 @@ import re
 
 from .planner import Step
 
-_SUB_RE = re.compile(r"\b([a-z0-9-]+(?:\.[a-z0-9-]+){1,})\b", re.I)
+_SUB_RE = re.compile(r"\b([a-z0-9-]+(?:\.[a-z0-9-]+){1,})\b", re.IGNORECASE)
 _URL_RE = re.compile(r"(https?://[^\s'\"<>]+)")
-_VULN_RE = re.compile(r"\[critical\]|\[high\]|CVE-\d{4}-\d+", re.I)
-_PATH_RE = re.compile(r"\b(\d{3})\s+\d+b?\s+(/[\w./-]+)", re.M)
-_HEADER_MISS_RE = re.compile(r"Hilang:\s*(.+)", re.I)
-_METHOD_RE = re.compile(r"^(GET|POST|PUT|DELETE|PATCH|OPTIONS|TRACE|HEAD)\s+(\d{3})", re.M)
+_VULN_RE = re.compile(r"\[critical\]|\[high\]|CVE-\d{4}-\d+", re.IGNORECASE)
+_PATH_RE = re.compile(r"\b(\d{3})\s+\d+b?\s+(/[\w./-]+)", re.MULTILINE)
+_HEADER_MISS_RE = re.compile(r"Hilang:\s*(.+)", re.IGNORECASE)
+_METHOD_RE = re.compile(r"^(GET|POST|PUT|DELETE|PATCH|OPTIONS|TRACE|HEAD)\s+(\d{3})", re.MULTILINE)
 
 
 def reflect(step: Step, result: str) -> dict:

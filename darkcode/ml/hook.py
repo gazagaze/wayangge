@@ -6,8 +6,8 @@ from darkcode.ml import core
 
 def hint(tech: str = "", target: str = "", ctx: dict | None = None) -> str:
     try:
-        from darkcode.ml.policy import rank_linucb
         from darkcode.ml import core as _c
+        from darkcode.ml.policy import rank_linucb
         rows = _c._rows_for(tech) if hasattr(_c, "_rows_for") else {}
         if rows and ctx:
             r = rank_linucb(rows, 5, tech=tech, ctx=ctx)

@@ -11,7 +11,6 @@ Select: argmax theta^T x + alpha * sqrt(x^T A^-1 x).
 """
 from __future__ import annotations
 
-import json
 import pathlib
 
 import numpy as np
@@ -38,11 +37,7 @@ def build_features(tech: str = "", ctx: dict | None = None) -> np.ndarray:
             x[i] = 1.0
         i += 1
     for w in CTX_VOCAB:
-        if w == "waf" and ctx.get("waf"):
-            x[i] = 1.0
-        elif w == "numeric" and ctx.get("param_kind") == "numeric":
-            x[i] = 1.0
-        elif w == "auth" and ctx.get("auth"):
+        if w == "waf" and ctx.get("waf") or w == "numeric" and ctx.get("param_kind") == "numeric" or w == "auth" and ctx.get("auth"):
             x[i] = 1.0
         i += 1
     resp = str(ctx.get("resp") or "")
@@ -90,7 +85,7 @@ class LinUCB:
         np.savez(path, A=self.A, b=self.b, alpha=self.alpha)
 
     @classmethod
-    def load(cls, path: str | pathlib.Path, n_arms: int, alpha: float = 0.5) -> "LinUCB":
+    def load(cls, path: str | pathlib.Path, n_arms: int, alpha: float = 0.5) -> LinUCB:
         path = pathlib.Path(path)
         if not path.exists():
             return cls(n_arms=n_arms, alpha=alpha)
