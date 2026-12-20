@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import math
 
+import numpy as np
+
 MIN_N = 2
 FORCE_UNTIL = 60
 FORCE_SLOTS = 1
@@ -36,3 +38,33 @@ def rank(rows: dict, n: int, rng, total_n: int = 0, preferred=()) -> list[str]:
     for i, f in enumerate(forced):
         out.insert(min(FORCE_AT + i, len(out)), f)
     return out[:n]
+
+
+# --- LinUCB integration (opsional, fallback ke Thompson) ---
+
+def rank_linucb(rows: dict, n: int, tech: str = "", ctx: dict | None = None,
+                rng=None) -> list[str]:
+    """Rank arm pakai LinUCB feature vector. Fallback ke rank() kalau numpy tidak ada."""
+    try:
+        from .linucb import LinUCB, build_features
+    except Exception:
+        return rank(rows, n, rng or __import__("random"), total_n=0)
+    if not rows:
+        return []
+    arms = list(rows.keys())[:max(n, 16)]
+    x = build_features(tech, ctx)
+    model = LinUCB(n_arms=len(arms), alpha=0.5)
+    # prior: pakai (a, b) Beta → set A/b awal
+    for i, arm in enumerate(arms):
+        a, b, c = rows[arm]
+        # inisialisasi A[i] = I * (1 + c), b[i] = (a / (a + b)) * ones
+        model.A[i] *= (1.0 + c)
+        model.b[i] = np.ones(model.b.shape[1]) * (a / (a + b)) * 0.1
+    ranked = []
+    remaining = arms[:]
+    for _ in range(min(n, len(arms))):
+        pick = model.select(x, remaining)
+        if pick in remaining:
+            ranked.append(pick)
+            remaining.remove(pick)
+    return ranked
