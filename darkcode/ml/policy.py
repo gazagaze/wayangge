@@ -61,10 +61,21 @@ def rank_linucb(rows: dict, n: int, tech: str = "", ctx: dict | None = None,
         model.A[i] *= (1.0 + c)
         model.b[i] = np.ones(model.b.shape[1]) * (a / (a + b)) * 0.1
     ranked = []
-    remaining = arms[:]
+    taken: set[int] = set()
     for _ in range(min(n, len(arms))):
-        pick = model.select(x, remaining)
-        if pick in remaining:
-            ranked.append(pick)
-            remaining.remove(pick)
+        best_arm, best_idx, best_ucb = "", None, None
+        for i, arm in enumerate(arms):
+            if i in taken:
+                continue
+            A_inv = model._inv(i)
+            theta = A_inv @ model.b[i]
+            mean = float(theta @ x)
+            var = float(x @ A_inv @ x)
+            ucb = mean + model.alpha * float(np.sqrt(max(var, 0.0)))
+            if best_ucb is None or (ucb, arm) > (best_ucb, best_arm):
+                best_arm, best_idx, best_ucb = arm, i, ucb
+        if best_idx is None:
+            break
+        taken.add(best_idx)
+        ranked.append(best_arm)
     return ranked
