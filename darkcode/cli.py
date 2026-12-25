@@ -44,8 +44,6 @@ def _config(provider=None, perm=None, model=None):
         or os.environ.get("DARKCODE_PERM")
         or cfg.permissions
     )
-    if not hasattr(cfg, 'target'):
-        cfg.target = ''
     return cfg
 
 
@@ -256,13 +254,11 @@ def main(argv=None) -> int:
     p.add_argument("--scan", action="store_true")
     p.add_argument("--resume", action="store_true", help="lanjut sesi/target lama")
     p.add_argument("--hack", action="store_true", help="mode hack")
-    p.add_argument("--direct", action="store_true", help="mode direct: tanpa LLM")
     p.add_argument("--deep", action="store_true", help="mode deep")
     a = p.parse_args(argv)
     cfg = _config(a.provider, a.perm, a.model)
     cfg.permissions = "ask" if getattr(a, "ask", False) else "auto"
     cfg.resume = a.resume
-    cfg.direct = bool(getattr(a, "direct", False))
     cfg.mode = "deep" if getattr(a,"deep",False) else "scan" if getattr(a,"scan",False) else "hack"
     cfg.mode_forced = bool(getattr(a,"hack",False) or getattr(a,"deep",False) or getattr(a,"scan",False))
     os.environ["WY_MODE"] = cfg.mode

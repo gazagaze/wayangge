@@ -2,11 +2,15 @@
 from __future__ import annotations
 
 import json
+import fcntl
+import uuid
+from contextlib import contextmanager
 import math
 import os
 import pathlib
 import random
 import sqlite3
+import threading
 import time
 import urllib.request
 
@@ -22,6 +26,31 @@ ROUTER = _HERE.parents[1] / "tool-router.yaml"
 XPD = _HERE.parents[2] / "scripts" / "xp.d"
 
 DECAY_HALF_LIFE_DAYS = 14.0
+MAX_OUT_MB = 20
+
+
+def _rotate(path: pathlib.Path) -> None:
+    """Rotasi jurnal tanpa menimpa arsip dan tanpa menyembunyikan kegagalan."""
+    if path.exists() and path.stat().st_size > MAX_OUT_MB * 1024 * 1024:
+        stamp = time.time_ns()
+        destination = path.with_suffix(f".{stamp}.jsonl")
+        while destination.exists():
+            stamp += 1
+            destination = path.with_suffix(f".{stamp}.jsonl")
+        path.replace(destination)
+
+
+def _journal_paths() -> list[pathlib.Path]:
+    """Arsip lama lebih dahulu, lalu jurnal aktif."""
+    prefix = f"{OUT.stem}."
+    archives = [
+        p for p in OUT.parent.glob(f"{OUT.stem}.*{OUT.suffix}")
+        if p.name.startswith(prefix)
+        and p.name[len(prefix):-len(OUT.suffix)].isdigit()
+    ]
+    return sorted(archives, key=lambda p: p.name) + (
+        [OUT] if OUT.is_file() else []
+    )
 
 AUX = {
     "run_command", "shell", "sh", "bx", "done", "python", "python_exec",
@@ -30,7 +59,8 @@ AUX = {
     "header_audit", "cors_check", "xss_probe", "http_methods", "tls_info",
     "robots", "whatweb", "httpx_probe", "subfinder_enum", "list_dir", "git_log",
 }
-ALIAS = {"sh": "run_command", "shell": "run_command", "python_exec": "run_command"}
+ALIAS = {"sh": "run_command", "shell": "run_command", "python_exec": "run_command",
+         "xssinject": "xss"}
 
 
 def normalize_tool(t: str) -> str:
@@ -42,11 +72,13 @@ def _discover() -> list[str]:
     if XPD.is_dir():
         found.update(p.stem for p in XPD.glob("*.sh"))
     for d in PRIOR.values():
-        found.update(d)
+        found.update(normalize_tool(k) for k in d)
     return sorted(found)
 
 
 TOOLS = _discover()
+if "massassign" not in TOOLS:
+    TOOLS = list(TOOLS) + ["massassign"]
 TECHNIQUES = [t for t in TOOLS if t not in AUX
               and (not XPD.is_dir() or (XPD / f"{t}.sh").is_file())]
 
@@ -56,25 +88,117 @@ TIER_MASS = 30.0
 
 def _dbpath() -> pathlib.Path:
     return pathlib.Path(os.getenv("WY_BANDIT_DB") or DB)
-TECHNIQUES = sorted(set(TOOLS))
+# TECHNIQUES = sorted(set(TOOLS))  # jangan timpa hasil filter
+
+
+@contextmanager
+def write_lock():
+    """Lock eksklusif lintas proses untuk database bandit aktif."""
+    path = _dbpath()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    lock = pathlib.Path(str(path) + ".lock")
+    flags = (
+        os.O_CREAT | os.O_RDWR
+        | getattr(os, "O_CLOEXEC", 0)
+        | getattr(os, "O_NOFOLLOW", 0)
+        | getattr(os, "O_NONBLOCK", 0)
+    )
+    fd = os.open(lock, flags, 0o600)
+    try:
+        st = os.fstat(fd)
+        if not __import__("stat").S_ISREG(st.st_mode):
+            raise RuntimeError("File lock bukan regular file")
+        if st.st_uid != os.getuid():
+            raise PermissionError("Pemilik file lock tidak sesuai")
+        if st.st_nlink != 1:
+            raise RuntimeError("File lock memiliki hardlink tambahan")
+        os.fchmod(fd, 0o600)
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        yield
+    finally:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_UN)
+        finally:
+            os.close(fd)
+
+
+def _journal_has_event(event_id):
+    if not OUT.exists():
+        return False
+    with OUT.open("r", encoding="utf-8") as stream:
+        for line in stream:
+            try:
+                if json.loads(line).get("event_id") == event_id:
+                    return True
+            except (ValueError, AttributeError):
+                continue
+    return False
 
 
 def db():
+    """Buka koneksi tanpa mengubah skema database."""
     p = _dbpath()
     p.parent.mkdir(parents=True, exist_ok=True)
     c = sqlite3.connect(p, timeout=5.0)
-    c.execute("PRAGMA journal_mode=WAL")
     c.execute("PRAGMA busy_timeout=5000")
     c.execute("PRAGMA synchronous=NORMAL")
-    c.execute("CREATE TABLE IF NOT EXISTS arm(tool TEXT,bucket TEXT,a REAL,b REAL,n INTEGER,"
-              "PRIMARY KEY(tool,bucket))")
-    have = {r[1] for r in c.execute("PRAGMA table_info(arm)")}
-    for col, decl in (("last_seen", "TEXT"), ("updated_at", "REAL"), ("kind", "TEXT")):
-        if col not in have:
-            c.execute(f"ALTER TABLE arm ADD COLUMN {col} {decl}")
-    c.execute("CREATE INDEX IF NOT EXISTS arm_bucket ON arm(bucket)")
-    c.execute("CREATE TABLE IF NOT EXISTS vec(k TEXT PRIMARY KEY,txt TEXT,v TEXT)")
     return c
+
+
+def _init_db_locked() -> None:
+    """Inisialisasi skema. Pemanggil wajib memegang write_lock()."""
+    c = db()
+    try:
+        c.execute("PRAGMA journal_mode=WAL")
+        c.execute(
+            "CREATE TABLE IF NOT EXISTS arm("
+            "tool TEXT,bucket TEXT,a REAL,b REAL,n INTEGER,"
+            "PRIMARY KEY(tool,bucket))"
+        )
+        have = {row[1] for row in c.execute("PRAGMA table_info(arm)")}
+        for col, decl in (
+            ("last_seen", "TEXT"),
+            ("updated_at", "REAL"),
+            ("kind", "TEXT"),
+        ):
+            if col not in have:
+                c.execute(f"ALTER TABLE arm ADD COLUMN {col} {decl}")
+        c.execute("CREATE INDEX IF NOT EXISTS arm_bucket ON arm(bucket)")
+        c.execute("CREATE TABLE IF NOT EXISTS vec(k TEXT PRIMARY KEY,txt TEXT,v TEXT)")
+        c.execute(
+            "CREATE TABLE IF NOT EXISTS events("
+            "event_id TEXT PRIMARY KEY, created_at REAL NOT NULL)"
+        )
+        c.commit()
+    except Exception:
+        c.rollback()
+        raise
+    finally:
+        c.close()
+
+
+_INIT_GUARD = threading.Lock()
+_INITIALIZED_PATHS: set[str] = set()
+
+
+def init_db() -> None:
+    """Inisialisasi database aktif secara eksplisit dan aman lintas proses."""
+    with write_lock():
+        _init_db_locked()
+    _INITIALIZED_PATHS.add(str(_dbpath().expanduser().resolve()))
+
+
+def _ensure_db_initialized() -> None:
+    """Inisialisasi sekali per path database dalam proses ini."""
+    key = str(_dbpath().expanduser().resolve())
+    if key in _INITIALIZED_PATHS:
+        return
+    with _INIT_GUARD:
+        if key in _INITIALIZED_PATHS:
+            return
+        with write_lock():
+            _init_db_locked()
+        _INITIALIZED_PATHS.add(key)
 
 
 def _decay(updated_at, now: float) -> float:
@@ -95,37 +219,61 @@ def bucket(tech: str, ctx: dict | None = None) -> str:
 
 def record(tool: str, tech: str, exit_code: int, yield_: int, target: str = "",
            ctx: dict | None = None, verified: bool | None = None,
-           duplicate: bool = False, state_changed: bool = False) -> dict:
+           duplicate: bool = False, state_changed: bool = False, rank: int = 0,
+           event_id: str | None = None) -> dict:
     tool = normalize_tool(tool)
     kind = "aux" if tool in AUX else "tech"
     bk = bucket(tech, ctx)
-    r = reward_mod.reward(exit_code, yield_, verified, duplicate, state_changed)
+    reward = reward_mod.reward(exit_code, yield_, verified, duplicate, state_changed, rank=rank)
     ts = time.strftime("%FT%T")
     now = time.time()
-    if kind == "tech":
-        c = db()
-        try:
-            c.execute("INSERT INTO arm(tool,bucket,a,b,n,last_seen,updated_at,kind) "
-                      "VALUES(?,?,1,1,0,?,?,'tech') ON CONFLICT(tool,bucket) DO NOTHING",
-                      (tool, bk, ts, now))
-            for tier in {features.global_bucket(), features.coarse(tech, ctx), bk}:
-                c.execute("INSERT INTO arm(tool,bucket,a,b,n,last_seen,updated_at,kind) "
-                          "VALUES(?,?,1,1,0,?,?,'tech') ON CONFLICT(tool,bucket) DO NOTHING",
-                          (tool, tier, ts, now))
-                c.execute("UPDATE arm SET a=a+?,b=b+?,n=n+1,last_seen=?,updated_at=?,kind='tech' "
-                          "WHERE tool=? AND bucket=?", (r, 1 - r, ts, now, tool, tier))
-            c.commit()
-        finally:
-            c.close()
     rec = {"ts": ts, "tool": tool, "kind": kind, "tech": tech, "bucket": bk,
            "exit": exit_code, "yield": yield_, "target": target, "ctx": ctx or {},
-           "win": 1 if r >= 0.5 else 0, "reward": r}
-    if not os.getenv("WY_NO_OUT") and kind == "tech":
-        OUT.parent.mkdir(parents=True, exist_ok=True)
-        with OUT.open("a") as f:
-            f.write(json.dumps(rec) + "\n")
-    return rec
+           "verified": verified, "duplicate": bool(duplicate),
+           "state_changed": bool(state_changed), "rank": rank,
+           "win": 1 if reward >= 0.5 else 0, "reward": reward}
+    if kind != "tech":
+        return rec
 
+    eid = str(event_id or uuid.uuid4())
+    if not eid or len(eid) > 200:
+        raise ValueError("event_id tidak valid")
+    rec["event_id"] = eid
+
+    with write_lock():
+        _init_db_locked()
+        if not os.getenv("WY_NO_OUT") and not _journal_has_event(eid):
+            OUT.parent.mkdir(parents=True, exist_ok=True)
+            _rotate(OUT)
+            with OUT.open("a", encoding="utf-8") as stream:
+                stream.write(json.dumps(rec, ensure_ascii=False) + "\n")
+                stream.flush()
+                os.fsync(stream.fileno())
+
+        c = db()
+        try:
+            c.execute("BEGIN IMMEDIATE")
+            exists = c.execute("SELECT 1 FROM events WHERE event_id=?", (eid,)).fetchone()
+            if not exists:
+                c.execute("INSERT INTO events(event_id,created_at) VALUES(?,?)", (eid, now))
+                for tier in {features.global_bucket(), features.coarse(tech, ctx), bk}:
+                    c.execute(
+                        "INSERT INTO arm(tool,bucket,a,b,n,last_seen,updated_at,kind) "
+                        "VALUES(?,?,1,1,0,?,?,'tech') ON CONFLICT(tool,bucket) DO NOTHING",
+                        (tool, tier, ts, now),
+                    )
+                    c.execute(
+                        "UPDATE arm SET a=a+?,b=b+?,n=n+1,last_seen=?,updated_at=?,kind='tech' "
+                        "WHERE tool=? AND bucket=?",
+                        (reward, 1-reward, ts, now, tool, tier),
+                    )
+            c.commit()
+        except Exception:
+            c.rollback()
+            raise
+        finally:
+            c.close()
+    return rec
 
 def _static_priors(cb: str, bk: str, ctx: dict | None = None) -> list[tuple[dict, float]]:
     """Versi tanpa damping untuk mode murni prior."""
@@ -189,6 +337,7 @@ def rank(tech: str, n: int = 5, ctx: dict | None = None,
          seed: int | None = None) -> list[str]:
     rng = random.Random(seed if seed is not None else random.randrange(1 << 32))
     bk, cb = bucket(tech, ctx), features.coarse(tech, ctx)
+    _ensure_db_initialized()
     c = db()
     try:
         rows = _rows(bk, cb, c, ctx)
@@ -212,17 +361,29 @@ def rank_prior(tech: str, n: int = 5, ctx: dict | None = None) -> list[str]:
     return [t for t, _ in sorted(sc.items(), key=lambda kv: (-kv[1], kv[0]))][:n]
 
 
+_EMBED_OFF = 0.0
+EMBED_TTL = float(os.getenv("WY_EMBED_TTL", "300"))
+
+
 def _embed(text: str):
+    global _EMBED_OFF
+    if time.time() < _EMBED_OFF:
+        return None
     base = (os.getenv("DARKCODE_BASE_URL") or "").rstrip("/")
     key = os.getenv("DARKCODE_API_KEY") or os.getenv("OPENROUTER_API_KEY") or ""
     if not base or not key:
+        _EMBED_OFF = time.time() + EMBED_TTL
         return None
     body = json.dumps({"model": os.getenv("WY_EMBED_MODEL", "text-embedding-3-small"),
                        "input": text[:2000]}).encode()
     rq = urllib.request.Request(base + "/embeddings", body,
         {"Content-Type": "application/json", "Authorization": f"Bearer {key}"})
-    with urllib.request.urlopen(rq, timeout=60) as r:
-        return json.loads(r.read())["data"][0]["embedding"]
+    try:
+        with urllib.request.urlopen(rq, timeout=float(os.getenv("WY_EMBED_TIMEOUT", "4"))) as r:
+            return json.loads(r.read())["data"][0]["embedding"]
+    except Exception:
+        _EMBED_OFF = time.time() + EMBED_TTL
+        return None
 
 
 def cos(a, b):
@@ -232,30 +393,73 @@ def cos(a, b):
 
 
 def index() -> int:
-    if not OUT.exists():
+    """Indeks embedding di luar lock; commit vec secara eksklusif."""
+    if not OUT.is_file():
         return 0
-    c = db(); n = 0
-    try:
-        for line in OUT.read_text().splitlines()[-400:]:
-            try:
-                r = json.loads(line)
-            except Exception:
+
+    # Snapshot jurnal dan key yang sudah ada saat writer lain berhenti.
+    with write_lock():
+        _init_db_locked()
+        lines = OUT.read_text(encoding="utf-8").splitlines()[-400:]
+        c = db()
+        try:
+            existing = {row[0] for row in c.execute("SELECT k FROM vec")}
+        finally:
+            c.close()
+
+    pending = []
+    for line in lines:
+        try:
+            r = json.loads(line)
+            if not isinstance(r, dict):
                 continue
             if r.get("win") != 1 or r.get("kind") == "aux":
                 continue
-            k = f'{r["tool"]}|{r.get("target", "")}'
-            if c.execute("SELECT 1 FROM vec WHERE k=?", (k,)).fetchone():
+            tool = r.get("tool")
+            if not isinstance(tool, str) or not tool:
                 continue
-            v = _embed(f'{r["tool"]} {r.get("tech", "")} {r.get("target", "")}')
-            if not v:
+            target = r.get("target", "")
+            k = f"{tool}|{target}"
+            if k in existing:
                 continue
-            c.execute("INSERT INTO vec VALUES(?,?,?)",
-                      (k, f'{r["tool"]} @ {r.get("target", "")}', json.dumps(v)))
-            n += 1
-        c.commit()
-    finally:
-        c.close()
-    return n
+            pending.append((
+                k,
+                f"{tool} @ {target}",
+                f'{tool} {r.get("tech", "")} {target}',
+            ))
+        except (ValueError, TypeError):
+            continue
+
+    # Jaringan/embedding tidak boleh menahan lock database.
+    prepared = []
+    for key, txt, embed_input in pending:
+        vector = _embed(embed_input)
+        if vector:
+            prepared.append((key, txt, json.dumps(vector)))
+
+    if not prepared:
+        return 0
+
+    # INSERT OR IGNORE menangani proses index yang bersamaan.
+    with write_lock():
+        _init_db_locked()
+        c = db()
+        try:
+            c.execute("BEGIN IMMEDIATE")
+            added = 0
+            for row in prepared:
+                cur = c.execute(
+                    "INSERT OR IGNORE INTO vec(k,txt,v) VALUES(?,?,?)",
+                    row,
+                )
+                added += max(cur.rowcount, 0)
+            c.commit()
+            return added
+        except Exception:
+            c.rollback()
+            raise
+        finally:
+            c.close()
 
 
 def retrieve(tech: str, target: str = "", k: int = 3,
@@ -264,6 +468,7 @@ def retrieve(tech: str, target: str = "", k: int = 3,
     q = _embed(f"{tech} {target} {_extra}".strip())
     if not q:
         return []
+    _ensure_db_initialized()
     c = db()
     try:
         out = [(cos(q, json.loads(v)), txt) for txt, v in c.execute("SELECT txt,v FROM vec")]
@@ -274,50 +479,97 @@ def retrieve(tech: str, target: str = "", k: int = 3,
 
 
 def migrate() -> int:
-    """Bangun ulang arm dari outcomes.jsonl: bucket baru + decay."""
-    ev = set()
-    d = _HERE.parents[1] / "evalset"
-    if d.is_dir():
-        for p in (d / "holdout").rglob("*.json"):
-            try:
-                ev.add(json.loads(p.read_text()).get("target", ""))
-            except Exception:
-                pass
-    c = db()
-    try:
-        c.execute("DELETE FROM arm")
-        n = 0
-        if not OUT.exists():
-            c.commit()
-            return 0
-        for line in OUT.read_text().splitlines():
-            try:
-                r = json.loads(line)
-            except Exception:
-                continue
-            t = normalize_tool(r.get("tool", ""))
-            if not t or t in AUX or r.get("target") in ev:
-                continue
-            tech = r.get("tech", "")
-            ctx = r.get("ctx") or {}
-            bk = bucket(tech, ctx)
-            w = 1.0
-            if r.get("ts"):
+    """Bangun ulang arm dari outcomes.jsonl secara eksklusif."""
+    with write_lock():
+        _init_db_locked()
+        excluded = set()
+        eval_dir = _HERE.parents[1] / "evalset"
+        if eval_dir.is_dir():
+            for path in (eval_dir / "holdout").rglob("*.json"):
                 try:
-                    w = _decay(time.mktime(time.strptime(r["ts"], "%Y-%m-%dT%H:%M:%S")), time.time())
+                    excluded.add(json.loads(path.read_text()).get("target", ""))
                 except Exception:
-                    w = 1.0
-            if w < 1e-4:
-                continue
-            from darkcode.ml import reward as reward_mod
-            rew = reward_mod.reward(int(r.get("exit", 0)), int(r.get("yield", 0)),
-                                    r.get("verified"), bool(r.get("duplicate", False))) * w
-            for tier in {features.global_bucket(), features.coarse(tech, ctx), bk}:
-                c.execute("INSERT INTO arm(tool,bucket,a,b,n,updated_at,kind) VALUES(?,?,?,?,1,?,'tech') "
-                          "ON CONFLICT(tool,bucket) DO UPDATE SET a=a+?,b=b+?,n=n+1,updated_at=?",
-                          (t, tier, 1 + rew, 1 + (1 - rew), time.time(), rew, 1 - rew, time.time()))
-            n += 1
-        c.commit()
-    finally:
-        c.close()
-    return n
+                    pass
+
+        c = db()
+        try:
+            c.execute("BEGIN IMMEDIATE")
+            c.execute("DELETE FROM arm")
+            c.execute("DELETE FROM events")
+            count = 0
+            seen = set()
+
+            for journal in _journal_paths():
+                with journal.open("r", encoding="utf-8") as stream:
+                    for line in stream:
+                        try:
+                            rec = json.loads(line)
+                        except (ValueError, TypeError):
+                            continue
+
+                        eid = rec.get("event_id")
+                        if eid:
+                            if eid in seen:
+                                continue
+                            seen.add(eid)
+
+                        tool = normalize_tool(rec.get("tool", ""))
+                        if not tool or tool in AUX or rec.get("target") in excluded:
+                            continue
+
+                        tech = rec.get("tech", "")
+                        ctx = rec.get("ctx") or {}
+                        bucket_key = bucket(tech, ctx)
+                        weight = 1.0
+                        if rec.get("ts"):
+                            try:
+                                stamp = time.mktime(time.strptime(
+                                    rec["ts"], "%Y-%m-%dT%H:%M:%S"
+                                ))
+                                weight = _decay(stamp, time.time())
+                            except Exception:
+                                pass
+                        if weight < 1e-4:
+                            continue
+
+                        reward = reward_mod.reward(
+                            int(rec.get("exit", 0)),
+                            int(rec.get("yield", 0)),
+                            rec.get("verified"),
+                            bool(rec.get("duplicate", False)),
+                            bool(rec.get("state_changed", False)),
+                            rank=rec.get("rank", 0),
+                        )
+
+                        for tier in {
+                            features.global_bucket(),
+                            features.coarse(tech, ctx),
+                            bucket_key,
+                        }:
+                            now_ts = time.time()
+                            c.execute(
+                                "INSERT INTO arm(tool,bucket,a,b,n,updated_at,kind) "
+                                "VALUES(?,?,1,1,0,?,'tech') "
+                                "ON CONFLICT(tool,bucket) DO NOTHING",
+                                (tool, tier, now_ts),
+                            )
+                            c.execute(
+                                "UPDATE arm SET a=a+?,b=b+?,n=n+1,updated_at=? "
+                                "WHERE tool=? AND bucket=?",
+                                (reward * weight, (1 - reward) * weight, now_ts, tool, tier),
+                            )
+
+                        if eid:
+                            c.execute(
+                                "INSERT OR IGNORE INTO events(event_id,created_at) VALUES(?,?)",
+                                (eid, time.time()),
+                            )
+                        count += 1
+
+            c.commit()
+        except Exception:
+            c.rollback()
+            raise
+        finally:
+            c.close()
+        return count
