@@ -333,6 +333,11 @@ def _rows(bk: str, cb: str, c, ctx: dict | None = None) -> dict:
     return {t: tuple(v) for t, v in rows.items()}
 
 
+def _tracked(rows: dict) -> dict:
+    """Buang entri yang bukan teknik tertrack (artefak uji, wrapper, tool eksternal)."""
+    return {t: v for t, v in rows.items() if t in TECHNIQUES}
+
+
 def rank(tech: str, n: int = 5, ctx: dict | None = None,
          seed: int | None = None) -> list[str]:
     rng = random.Random(seed if seed is not None else random.randrange(1 << 32))
@@ -344,6 +349,7 @@ def rank(tech: str, n: int = 5, ctx: dict | None = None,
         have = c.execute("SELECT 1 FROM arm WHERE bucket=? LIMIT 1", (bk,)).fetchone()
     finally:
         c.close()
+    rows = _tracked(rows)
     total_n = sum(v[2] for v in rows.values())
     pref = set() if have else set().union(*(src for src, _, _ in _priors(cb, bk, ctx)))
     return policy.rank(rows, n, rng, total_n, pref)
@@ -357,6 +363,7 @@ def rank_prior(tech: str, n: int = 5, ctx: dict | None = None) -> list[str]:
             m = merged.setdefault(t, [1.0, 1.0])
             m[0] += (pa - 1) * wgt
             m[1] += (pb - 1) * wgt
+    merged = {t: v for t, v in merged.items() if t in TECHNIQUES}
     sc = {t: merged.get(t, [1.0, 1.0])[0] / sum(merged.get(t, [1.0, 1.0])) for t in TECHNIQUES}
     return [t for t, _ in sorted(sc.items(), key=lambda kv: (-kv[1], kv[0]))][:n]
 
