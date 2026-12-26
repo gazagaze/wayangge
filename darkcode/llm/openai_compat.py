@@ -124,7 +124,11 @@ class OpenAICompatProvider(Provider):
                 break
             except (HttpError, httpx.TransportError) as exc:
                 retryable = isinstance(exc, httpx.TransportError) or exc.status in RETRY_STATUS
-                if text or not retryable or attempt >= self.retries:
+                if text and isinstance(exc, httpx.TransportError):
+                    # timeout di tengah stream: pakai teks yang sudah diterima, jangan jatuhkan sesi
+                    yield {"type": "notice", "text": f"stream terputus ({type(exc).__name__}), pakai teks yang ada"}
+                    break
+                if not retryable or attempt >= self.retries:
                     raise
                 attempt += 1
                 wait = _delay(exc, attempt)

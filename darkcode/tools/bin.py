@@ -7,6 +7,8 @@ Binary yang namanya sudah dipakai tool python di-skip -- tool python menang.
 from __future__ import annotations
 
 import asyncio
+import os
+import signal
 from pathlib import Path
 
 from darkcode.tools.base import REGISTRY, get_ctx, tool
@@ -111,30 +113,72 @@ BINARIES: dict[str, tuple[str, int, str]] = {
     "httpx": ("Binary httpx.", 300, "network"),
 }
 
+def _kill_tree(proc) -> None:
+    try:
+        os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
+    except (ProcessLookupError, OSError):
+        try:
+            proc.kill()
+        except ProcessLookupError:
+            pass
 
 async def _exec(binary: str, args: list[str], timeout: int) -> str:
     ctx = get_ctx()
     cwd = str(ctx.root) if ctx is not None else None
     proc = await asyncio.create_subprocess_exec(
-        binary, *args, cwd=cwd,
+        binary, *args, cwd=cwd, start_new_session=True,
         stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT)
     try:
         out, _ = await asyncio.wait_for(proc.communicate(), timeout)
-    except TimeoutError:
-        proc.kill()
+        return out.decode(errors="replace")
+    except (asyncio.TimeoutError, TimeoutError):
         return f"timeout {timeout}s"
-    return out.decode(errors="replace")
-
+    finally:
+        if (0 if proc.returncode == 23 else proc.returncode) is None:
+            _kill_tree(proc)
+        try:
+            await asyncio.wait_for(proc.wait(), 5)
+        except BaseException:
+            pass
 
 def register_binary(name: str, description: str, timeout: int = DEFAULT_TIMEOUT,
                     danger: str = "network") -> None:
     if name in REGISTRY:
         return
 
-    async def run(args: list[str] | None = None, timeout: int = timeout) -> str:
+    async def run(args: list[str] | None = None, timeout: int = timeout, **kw) -> str:
+        kw.pop("reason", None)
         if not have(name):
             install = INSTALL_HINT.get(name) or EXTERNAL.get(name, "lihat dokumentasi resmi")
             return f"ERROR: {name} tidak terpasang.\nInstall: {install}"
+        POS = {"url", "target", "host", "domain", "list", "token", "jwt", "u"}
+        if not args:
+            args = []
+            for k, v in kw.items():
+                if v in (None, False, ""):
+                    continue
+                if k in POS:
+                    sv = str(v)
+                    if k in ("url", "target") and "://" not in sv and not sv.startswith("/"):
+                        sv = "https://" + sv
+                    args.append(sv)
+                elif v is True:
+                    args.append("--" + k.replace("_", "-"))
+                else:
+                    args.extend(["--" + k.replace("_", "-"), str(v)])
+        if args and args[0] and not args[0].startswith(("-", "/")) and "://" not in args[0] and "." in args[0]:
+            args[0] = "https://" + args[0]
+        if not args:
+            c = get_ctx()
+            t = ""
+            if c is not None:
+                t = (getattr(c, "target", "") or getattr(c, "url", ""))
+            if t:
+                t = str(t)
+                args = [t if "://" in t else "https://" + t]
+            else:
+                return f"ERROR: {name} butuh target/url (tidak ada argumen)"
+
         argv = [str(a) for a in (args or [])]
         out = await _exec(name, argv, timeout)
         return f"[{name} {' '.join(argv)}]\n{out[:8000]}"
@@ -142,15 +186,12 @@ def register_binary(name: str, description: str, timeout: int = DEFAULT_TIMEOUT,
     run.__name__ = f"bin_{name.replace('-', '_')}"
     tool(name, description, SCHEMA, danger=danger, category="bin")(run)
 
-
 for _name, (_desc, _timeout, _danger) in BINARIES.items():
     register_binary(_name, _desc, _timeout, _danger)
-
 
 def _root() -> Path:
     ctx = get_ctx()
     return ctx.root if ctx is not None else Path.cwd()
-
 
 @tool("router_map", "Tampilkan aturan routing lapangan yang berlaku.", SCHEMA,
       category="router")
@@ -169,7 +210,6 @@ async def router_map() -> str:
     if warn:
         body += "\n\nBELUM TERPASANG:\n" + "\n".join(warn)
     return body
-
 
 @tool("router_plan", "Pilih aturan routing dari sinyal yang teramati.", {
     "type": "object",
@@ -192,7 +232,6 @@ async def router_plan(signal: str) -> str:
             line += f" -- {rule.reason}"
         lines.append(line)
     return "\n".join(lines) or "(tidak ada aturan cocok)"
-
 
 try:
     from darkcode.tools.catalog import CATALOG as _CATALOG

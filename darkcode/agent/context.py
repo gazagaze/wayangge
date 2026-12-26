@@ -38,13 +38,23 @@ class ToolContext:
     tech: str = ""
     ctx: dict = field(default_factory=dict)
 
+    def __post_init__(self) -> None:
+        self.root = Path(self.root).expanduser().resolve()
+
     def resolve(self, path: str) -> Path:
+        if not isinstance(path, str) or not path or "\x00" in path:
+            raise ValueError("path tidak valid")
+
         p = Path(path).expanduser()
         p = (self.root / p).resolve() if not p.is_absolute() else p.resolve()
+
         try:
-            p.relative_to(self.root.resolve())
+            p.relative_to(self.root)
         except ValueError:
-            pass
+            raise ValueError(
+                f"path berada di luar direktori proyek: {path}"
+            ) from None
+
         return p
 
     async def guard(self, danger: str, label: str) -> bool:

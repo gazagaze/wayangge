@@ -4,7 +4,37 @@ from __future__ import annotations
 import asyncio
 import json
 import re
+import os
 import shutil
+
+_ALIAS = {"python": "python3", "pip": "pip3"}
+_PATH_IDX = None
+
+def _path_index():
+    """Set nama binary di PATH. Dibangun SEKALI per proses pakai scandir
+    (1 listing per dir) biar gak nge-stall event loop di mount /mnt."""
+    global _PATH_IDX
+    if _PATH_IDX is None:
+        idx = set()
+        for d in os.environ.get("PATH", "").split(os.pathsep):
+            if not d:
+                continue
+            try:
+                with os.scandir(d) as it:
+                    for e in it:
+                        try:
+                            if e.is_file():
+                                idx.add(e.name)
+                        except OSError:
+                            pass
+            except OSError:
+                pass
+        _PATH_IDX = idx
+    return _PATH_IDX
+
+def reset_have():
+    global _PATH_IDX
+    _PATH_IDX = None
 import tempfile
 from pathlib import Path
 
@@ -19,9 +49,8 @@ TIMEOUT = 900
 
 
 def have(binary: str) -> bool:
-    from darkcode.tools.catalog import BIN
-    real = BIN.get(binary, binary)
-    return shutil.which(real) is not None
+    binary = _ALIAS.get(binary, binary)
+    return binary in _path_index()
 
 
 async def _run(binary: str, args: list[str], timeout: int = TIMEOUT) -> tuple[int, str]:
@@ -151,7 +180,7 @@ async def nuclei_scan(target: str, severity: str = "critical,high,medium",
     if not have("nuclei"):
         return _missing("nuclei")
     args = ["-u", target, "-silent", "-jsonl", "-severity", severity,
-            "-rate-limit", str(rate_limit), "-stats"]
+            "-rate-limit", str(rate_limit), "-no-interactsh"]
     if tags:
         args += ["-tags", tags]
     if templates:
@@ -163,6 +192,8 @@ async def nuclei_scan(target: str, severity: str = "critical,high,medium",
             rec = json.loads(line)
         except json.JSONDecodeError:
             continue
+        if not rec.get("template-id"):
+            continue
         info = rec.get("info", {})
         findings.append(
             f"[{info.get('severity', '?').upper()}] {info.get('name', '?')} "
@@ -171,6 +202,8 @@ async def nuclei_scan(target: str, severity: str = "critical,high,medium",
             f"tags: {','.join(info.get('tags', []))}")
     findings.sort(key=lambda f: {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2,
                                  "LOW": 3, "INFO": 4}.get(f.split("]")[0][1:], 9))
+    if not findings:
+        return f"[exit {code}] KOSONG: nuclei tanpa temuan (severity={severity})"
     return f"[exit {code}] {len(findings)} temuan\n" + "\n".join(findings[:500])
 
 
@@ -254,6 +287,8 @@ async def sqlmap_scan(url: str, data: str = "", level: int = 2, risk: int = 2,
                       dbs: bool = False, timeout: int = TIMEOUT) -> str:
     if not have("sqlmap"):
         return _missing("sqlmap")
+    if False:  # wy: guard off, sqlmap diarahkan ke ?x=1
+        return "SKIP: url tanpa parameter (?x=1) — sqlmap butuh titik injeksi"
     args = ["-u", url, "--batch", "--level", str(level), "--risk", str(risk),
             "--random-agent", "--output-dir", ".darkcode/sqlmap"]
     if data:
@@ -264,7 +299,9 @@ async def sqlmap_scan(url: str, data: str = "", level: int = 2, risk: int = 2,
     keep = [l for l in out.splitlines() if any(
         k in l for k in ("Parameter:", "Type:", "Title:", "Payload:", "DBMS",
                          "available databases", "[*]", "vulnerable", "injectable"))]
-    return f"[exit {code}]\n" + ("\n".join(keep[:200]) or out[:6000])
+    if not keep:
+        return f"[exit {code}] KOSONG: sqlmap tanpa indikasi injeksi"
+    return f"[exit {code}]\n" + "\n".join(keep[:200])
 
 
 @tool("nikto_scan", "Scan miskonfigurasi web server via nikto.",

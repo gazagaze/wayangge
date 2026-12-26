@@ -7,7 +7,7 @@ from dataclasses import dataclass
 
 @dataclass
 class Budget:
-    max_turns: int = 120
+    max_turns: int = 300
     max_time_sec: int = 7200
     max_tool_calls: int = 300
     turns: int = 0
@@ -16,6 +16,13 @@ class Budget:
 
     def start(self) -> None:
         self.time_start = time.time()
+
+    def reserve_tool_call(self) -> str | None:
+        reason = self.exhausted()
+        if reason:
+            return reason
+        self.tool_calls += 1
+        return None
 
     def exhausted(self) -> str | None:
         if self.turns >= self.max_turns:

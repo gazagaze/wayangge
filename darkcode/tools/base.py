@@ -10,11 +10,13 @@ from typing import Any
 from darkcode.util.text import truncate
 
 CTX: ContextVar[Any] = ContextVar("darkcode_ctx", default=None)
+BUDGET: ContextVar[Any] = ContextVar("darkcode_budget", default=None)
 
 LITE = {
     "read_file", "write_file", "edit_file", "list_dir", "grep", "run_command",
     "python", "web_search", "fetch_url", "todo_write", "external_status",
-    "port_scan", "header_audit", "dns_lookup", "sqlmap_scan", "http_fingerprint",
+    "port_scan", "header_audit", "rpc_scan", "dns_lookup", "sqlmap_scan", "http_fingerprint",
+    "run_process",
 }
 
 META = {"tool_search", "tool_call", "tools_catalog", "selftest"}
@@ -106,6 +108,7 @@ class Registry:
         s = self._tools.get(name)
         if s is None:
             return f"ERROR: unknown tool {name!r}"
+
         return await _invoke(s, args, max_chars)
 
 
@@ -141,6 +144,13 @@ async def _invoke(spec: ToolSpec, args: dict, max_chars: int) -> str:
         if n > _DEDUP_CAP:
             return (f"(panggilan identik ke-{n}: {spec.name} {args}\n"
                     f"  hasilnya sudah ada di atas — JANGAN ulangi, ubah argumen atau lanjut)")
+
+    budget = BUDGET.get()
+    if budget is not None:
+        reason = budget.reserve_tool_call()
+        if reason:
+            return f"ERROR: budget habis: {reason}"
+
     try:
         r = spec.func(**args)
         if inspect.isawaitable(r):

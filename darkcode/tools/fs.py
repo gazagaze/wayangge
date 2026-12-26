@@ -107,9 +107,21 @@ async def grep(pattern: str, include: str = "") -> str:
     rx = re.compile(pattern)
     hits = []
     for f in target.rglob(include or "*"):
-        if not f.is_file():
+        try:
+            resolved = f.resolve()
+            resolved.relative_to(ctx.root)
+        except (ValueError, OSError, RuntimeError):
             continue
-        for i, line in enumerate(f.read_text(errors="replace").splitlines(), 1):
+
+        if not resolved.is_file():
+            continue
+
+        try:
+            lines = resolved.read_text(errors="replace").splitlines()
+        except OSError:
+            continue
+
+        for i, line in enumerate(lines, 1):
             if rx.search(line):
                 hits.append(f"{f.relative_to(ctx.root)}:{i}: {line.strip()[:200]}")
     return "\n".join(hits[:500]) or "(tidak ada hasil)"

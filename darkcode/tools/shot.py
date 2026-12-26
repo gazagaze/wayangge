@@ -35,9 +35,8 @@ def backend() -> str | None:
 
 
 def _dir() -> Path:
-    d = Path.home() / ".wayangge" / "out" / "shots"
-    d.mkdir(parents=True, exist_ok=True)
-    return d
+    from darkcode.tools.evidence import _dir as _ev
+    return _ev("artifacts")
 
 
 def _argv(bin_name: str, exe: str, url: str, out: Path) -> list[str]:
@@ -46,8 +45,8 @@ def _argv(bin_name: str, exe: str, url: str, out: Path) -> list[str]:
     if bin_name == "wkhtmltoimage":
         return [exe, "--width", "1440", "--height", "900", "--quiet", url, str(out)]
     return [exe, "--headless=new", "--no-sandbox", "--disable-gpu",
-            "--hide-scrollbars", "--window-size=1440,900",
-            f"--screenshot={out}", url]
+            "--disable-dev-shm-usage", "--hide-scrollbars", "--window-size=1440,900",
+            "--virtual-time-budget=8000", f"--screenshot={out}", url]
 
 
 async def capture(url: str, label: str = "") -> str:

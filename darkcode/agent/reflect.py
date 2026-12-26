@@ -18,11 +18,22 @@ def reflect(step: Step, result: str) -> dict:
     new_steps: list[Step] = []
 
     # subdomain
+    # host target — untuk filter false positive
+    _tgt = (step.target or "").lower()
+    _tgt_host = _tgt.replace("https://", "").replace("http://", "").split("/")[0]
+    _tgt_root = ".".join(_tgt_host.split(".")[-2:]) if "." in _tgt_host else _tgt_host
+
+    MAX_SUBDOMAINS = 30
     for m in _SUB_RE.findall(result or ""):
+        if len(findings["subdomains"]) >= MAX_SUBDOMAINS:
+            break
         low = m.lower()
         if low in findings["subdomains"]:
             continue
         if not low.endswith((".com", ".net", ".org", ".io", ".dev", ".id", ".co", ".be", ".lu")):
+            continue
+        # filter: hanya subdomain yang mengandung root target
+        if _tgt_root and _tgt_root not in low:
             continue
         findings["subdomains"].append(low)
         new_steps.append(Step("recon", "httpx", low, {"host": low}))

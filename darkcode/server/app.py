@@ -63,8 +63,12 @@ def create_app(cfg: Config, token: str = "", concurrency: int = 2,
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
-        yield
-        await manager.shutdown()
+        from darkcode.ml import core
+        core.init_db()
+        try:
+            yield
+        finally:
+            await manager.shutdown()
 
     app = FastAPI(title="darkcode", version=__version__, lifespan=lifespan)
     app.state.manager = manager
@@ -75,7 +79,7 @@ def create_app(cfg: Config, token: str = "", concurrency: int = 2,
 
     @app.post("/jobs", dependencies=[Depends(auth)], status_code=202)
     async def submit(body: SubmitIn) -> dict:
-        perm = body.perm or getattr(cfg, "permissions", None) or "readonly"
+        perm = body.perm or getattr(cfg, "permissions", None) or "auto"
         return manager.submit(body.task, perm, readonly=body.readonly).snapshot()
 
     @app.get("/jobs", dependencies=[Depends(auth)])

@@ -27,7 +27,7 @@ class ToolContext:
             pass
         return p
 
-    def guard(self, danger: str, label: str) -> bool:
+    async def guard(self, danger: str, label: str) -> bool:
         if danger == "safe" or self.perm == "auto":
             return True
         if self.perm == "readonly":
@@ -35,8 +35,13 @@ class ToolContext:
             return False
         if label in self.allow:
             return True
-        ok = Confirm.ask(f"[yellow]izinkan[/] {label}?", default=True)
-        if ok and Confirm.ask("  selalu izinkan kategori ini?", default=False):
+        conf = getattr(self.ui, "confirm", None)
+        if conf is not None:
+            ok, always = await conf(label)
+        else:
+            ok = Confirm.ask(f"[yellow]izinkan[/] {label}?", default=True)
+            always = Confirm.ask("  selalu izinkan kategori ini?", default=False) if ok else False
+        if ok and always:
             self.allow.add(label)
         return ok
 

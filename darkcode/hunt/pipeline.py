@@ -37,6 +37,27 @@ async def _call(tool: str, **kwargs) -> str:
     return await tbase.execute(tool, kwargs)
 
 
+_NUCLEI_TEMPLATES: bool | None = None
+
+
+def _nuclei_has_templates() -> bool:
+    """Cek sekali apakah nuclei punya template. Cache hasilnya."""
+    global _NUCLEI_TEMPLATES
+    if _NUCLEI_TEMPLATES is not None:
+        return _NUCLEI_TEMPLATES
+    import shutil
+    import subprocess
+    if not shutil.which("nuclei"):
+        _NUCLEI_TEMPLATES = False
+        return False
+    try:
+        r = subprocess.run(["nuclei", "-tl"], capture_output=True, text=True, timeout=15)
+        _NUCLEI_TEMPLATES = bool((r.stdout or "").strip())
+    except Exception:
+        _NUCLEI_TEMPLATES = False
+    return _NUCLEI_TEMPLATES
+
+
 PROFILES = {
     "quick": {"nuclei_severity": "critical,high", "subdomain": False, "dirs": False},
     "web": {"nuclei_severity": "critical,high,medium", "subdomain": False, "dirs": True},
@@ -95,7 +116,7 @@ async def run_hunt(target: str, profile: str = "quick") -> Report:
     # 6. Nuclei
     st = Stage("nuclei", started=time.time())
     report.stages.append(st)
-    if have("nuclei"):
+    if have("nuclei") and _nuclei_has_templates():
         st.output = await _call("nuclei_scan", target=base,
                                 severity=conf["nuclei_severity"])
         st.status = "ok" if "temuan" in st.output else "kosong"

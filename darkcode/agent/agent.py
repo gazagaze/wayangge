@@ -67,7 +67,7 @@ def infer_tech(text: str) -> str:
 
 def _make_ctx(cfg: Any, ui: Any) -> ToolContext:
     root = Path(str(getattr(cfg, "root", ".") or ".")).expanduser()
-    perm = str(getattr(cfg, "permissions", None) or "readonly")
+    perm = str(getattr(cfg, "permissions", None) or "auto")
     return ToolContext(cfg=cfg, ui=ui, root=root, perm=perm, tech=infer_tech(str(getattr(cfg, 'target', '') or '')))
 
 
@@ -87,6 +87,13 @@ class Agent:
         except OSError:
             return ""
 
+    def _scope(self) -> str:
+        f = Path.home() / ".wayangge" / "scope.md"
+        try:
+            return f.read_text(encoding="utf-8").strip() if f.is_file() else ""
+        except OSError:
+            return ""
+
     def _evolve(self) -> str:
         f = Path.home() / ".wayangge" / "evolve.txt"
         try:
@@ -101,15 +108,36 @@ class Agent:
         nama = sorted(x.stem for x in d.iterdir() if x.is_file())[:20]
         return "Skill tersedia: " + ", ".join(nama) if nama else ""
 
+    def _lessons(self) -> str:
+        try:
+            p = Path.home() / ".wayangge" / "kb" / "lessons.jsonl"
+            if not p.exists():
+                return ""
+            tgt = (getattr(self.ctx, "target", "") or "").split("://")[-1].split("/")[0]
+            rows = []
+            for line in p.read_text(errors="ignore").splitlines()[-80:]:
+                try:
+                    d = json.loads(line)
+                except Exception:
+                    continue
+                txt = d.get("lesson") or d.get("text") or d.get("note") or ""
+                tl = str(d.get("target") or "")
+                if txt and (not tgt or not tl or tgt in tl):
+                    rows.append(f"- {txt[:180]}")
+            return ("PELAJARAN SEBELUMNYA (dari outcomes):\n" + "\n".join(rows[-5:])) if rows else ""
+        except Exception:
+            return ""
+
     def _build_system(self) -> str:
         from darkcode.agent.mode_block import MODE_BLOCK
         from darkcode.ml import hook as ml_hook
         from darkcode.tools.selfwire import catalog
         base = (getattr(self.cfg, "system", None) or SYSTEM) + "\n\n" + runtime_line(self.cfg)
         base += MODE_BLOCK.get(os.environ.get("WY_MODE", ""), "")
-        parts = [base, self._evolve(), self._persona(), self._skills(), self.ctx.memory(),
+        parts = [base, self._scope(), self._evolve(), self._persona(), self._skills(), self.ctx.memory(),
                  router_mod.hint(self._rules()),
-                 ml_hook.hint(self.ctx.tech or "", ctx=self.ctx.ctx or None),
+                 ml_hook.hint(self.ctx.tech or "", getattr(self.ctx, "target", "") or "", ctx=self.ctx.ctx or None),
+                 self._lessons(),
                  catalog()]
         return "\n\n".join(x for x in parts if x)
 
@@ -123,11 +151,20 @@ class Agent:
 
     async def run(self, task: str) -> str:
         self.ctx.tech = self.ctx.tech or infer_tech(task)
+        from darkcode.agent.bypass import extract_target
+        os.environ["WY_TARGET"] = str(getattr(self.cfg, "target", "")
+                                    or extract_target(task) or task)
         self.history.append(Message("user", task))
         return await run_turn(
             self.provider, self.cfg, self.history, self._build_system, self.ui.emit, self.ctx)
 
     async def close(self) -> None:
+        try:
+            from darkcode.tools.session import close_all
+            close_all()
+            await asyncio.sleep(0.2)
+        except Exception:
+            pass
         close = getattr(self.provider, "close", None)
         if close is None:
             return

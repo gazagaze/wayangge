@@ -90,6 +90,10 @@ rules:
     tool: [crackmapexec, evil-winrm]
     mode: "crackmapexec smb {host} -u users.txt -p pass.txt --continue-on-success; evil-winrm -i {host} -u {user} -p {pass}"
     reason: "gerak lateral setelah dapat kredensial"
+  - signal: "target JSON-RPC Ethereum / rpc.* / port 8545 8546 / method eth_*"
+    tool: [run_command]
+    mode: python3 /home/gaze/wayangge/rpc_v2.py {url} --json
+    reason: "RPC node: namespace personal/admin/miner/debug kebuka atau akun unlocked = kontrol penuh; buktikan dengan tx"
   - signal: "sisanya"
     tool: [nuclei]
     mode: "nuclei -l {list} -tags misconfig,exposure,cors,redirect -c 6 -silent"

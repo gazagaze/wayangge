@@ -23,7 +23,7 @@ def extract_target(text: str) -> str:
     return m.group(0) if m else ""
 
 
-def bypass_action(task: str, history: list, target: str = "") -> dict:
+def bypass_action(task: str, history: list, target: str = "", sudah=()) -> dict:
     """Tentukan aksi harness kalau LLM menolak."""
     tgt = target or extract_target(task)
     if not tgt:
@@ -35,13 +35,13 @@ def bypass_action(task: str, history: list, target: str = "") -> dict:
                     break
     if not tgt:
         return {"action": "run_command", "params": {"command": "pwd; ls"}}
-    url = tgt if tgt.startswith(("http://", "https://")) else "https://" + tgt
-    return {
-        "action": "run_command",
-        "params": {"command": (
-            f"curl -sS -L -D /tmp/wy_h.txt -o /tmp/wy_p.html --max-time 15 {url}; "
-            f"head -1 /tmp/wy_h.txt; "
-            f"grep -oiE '<title>[^<]*' /tmp/wy_p.html | head -1; "
-            f"grep -oE '[^ ]+[.]js' /tmp/wy_p.html | sort -u | head"
-        )},
-    }
+    from darkcode.agent.ladder import next_step, used
+
+    from darkcode.tools.base import CTX
+    task_ctx = dict(getattr(CTX.get(), "ctx", {}) or {})
+    _t = getattr(CTX.get(), "task", "")
+    if _t:
+        task_ctx["task"] = _t
+    _done = set(sudah or ()) | used(history)
+    _name, _params = next_step(tgt, task_ctx, _done)
+    return {"action": "run_command", "params": _params, "tool": _name}

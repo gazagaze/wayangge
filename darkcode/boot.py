@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import os
+import pathlib
 import shutil
+import time
 from pathlib import Path
 
 VENV_BIN = Path(__file__).resolve().parents[1] / ".venv" / "bin"
@@ -11,7 +13,24 @@ WAJIB = ("AGENTS.md", "tool-router.yaml")
 TOOL_WAJIB = ("save_evidence", "write_report", "screenshot")
 
 
+_CACHE = pathlib.Path.home() / ".wayangge" / "boot.cache"
+
+
+def _cache_get(ttl: int = 3600) -> str:
+    try:
+        if _CACHE.exists() and time.time() - _CACHE.stat().st_mtime < ttl:
+            return _CACHE.read_text()
+    except OSError:
+        pass
+    return ""
+
+
 def boot(print_out=print) -> bool:
+    cached = _cache_get()
+    if cached:
+        print_out(cached, end="")
+        return "PUTUS" not in cached
+
     from darkcode.tools import base as tbase
 
     masalah: list[str] = []

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import shlex
 
 
 @dataclass
@@ -23,8 +24,13 @@ class Plan:
     done: bool = False
 
     def next_step(self) -> Step | None:
+        # batas total langkah agar planner tidak muter tanpa henti
+        if getattr(self, "_steps_run", 0) >= 40:
+            self.done = True
+            return None
         for s in self.steps:
-            if s.status in ("pending", "failed") and s.attempts < 3:
+            if s.status in ("pending", "failed") and s.attempts < 2:
+                self._steps_run = getattr(self, "_steps_run", 0) + 1
                 return s
         return None
 
@@ -41,7 +47,7 @@ def initial_plan(target: str, tech: str = "") -> Plan:
     host = target.replace("https://", "").replace("http://", "").split("/")[0]
     steps = [
         Step("recon", "run_command", target,
-             {"command": f"curl -sS -L -D - -o /dev/null --max-time 15 {url}"}),
+             {"command": f"curl -sS -L -D - -o /dev/null --max-time 15 {shlex.quote(url)}"}),
         Step("recon", "whatweb", target, {"url": url}),
         Step("recon", "wafw00f", target, {"url": url}),
         Step("recon", "header_audit", target, {"url": url}),

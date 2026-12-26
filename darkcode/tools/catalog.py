@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import inspect
 import json
+import os
+import pathlib
 import re
 import shutil
 
@@ -79,6 +81,61 @@ async def tool_search(query: str, limit: int = 12) -> str:
     return "\n".join(rows)
 
 
+_UK = ("url", "target", "host", "domain", "base", "site")
+_NO_SCHEME = {
+    "masscan_scan", "naabu_scan", "nmap_scan", "dnsx_resolve", "gau_urls",
+    "subfinder_enum", "assetfinder_enum", "amass_enum", "searchsploit_find",
+    "msf_search", "msf_run", "sslscan_host", "testssl_host", "sslyze_host",
+    "enum4linux_ng", "smbmap_list", "netexec_run", "responder_start",
+    "trufflehog_scan", "gitleaks_scan", "cewl_words", "hashcat_crack",
+    "john_crack", "binwalk_file", "exiftool_meta", "jwt_tool_run", "whois",
+    "dig", "subjack", "cdncheck", "httpx", "tlsx",
+}
+
+
+def _target(ctx=None) -> str:
+    t = os.getenv("WY_TARGET", "").strip()
+    if not t:
+        c = pathlib.Path.home() / ".wayangge" / "current"
+        if c.exists():
+            d = pathlib.Path.home() / ".wayangge" / "run" / c.read_text().strip() / "meta.json"
+            if d.exists():
+                try:
+                    t = json.loads(d.read_text()).get("target", "")
+                except Exception:
+                    pass
+    if not t and ctx is not None:
+        for f in ("target", "url"):
+            v = str(getattr(ctx, f, "") or "")
+            if v and not v.startswith("/"):
+                t = v
+                break
+    return str(t).strip()
+
+
+def _norm_url(args, ctx=None, name=""):
+    """URL telanjang -> https://. Tool host-only tetap telanjang. Path dibiarkan."""
+    if not isinstance(args, dict):
+        return args
+    a = dict(args)
+    if name not in _NO_SCHEME:
+        for k in _UK:
+            v = a.get(k)
+            if isinstance(v, str) and v and "://" not in v and not v.startswith(("-", "/")) and "." in v:
+                a[k] = "https://" + v
+    if a.get("args"):
+        return a
+    if not any(k in a for k in _UK):
+        t = _target(ctx)
+        if t and "." in t and not t.startswith("/"):
+            if name in _NO_SCHEME:
+                t = t.split("://")[-1].split("/")[0]
+            elif "://" not in t:
+                t = "https://" + t
+            a["target"] = t
+    return a
+
+
 @tool("tool_call", "Jalankan tool apa pun berdasarkan nama. args boleh objek atau JSON.",
       {"type": "object", "properties": {
           "name": {"type": "string"},
@@ -95,6 +152,11 @@ async def tool_call(name: str, args: dict | str | None = None, args_json: str = 
         except json.JSONDecodeError as exc:
             return f"ERROR: args bukan JSON valid: {exc}"
     payload: dict = dict(args or {})
+    if set(payload) == {"args"} and isinstance(payload["args"], str):
+        spec = REGISTRY.get(name)
+        wajib = list((getattr(spec, "schema", {}) or {}).get("required") or [])
+        if wajib:
+            payload = {wajib[0]: payload["args"]}
     if not payload and args_json:
         try:
             payload = json.loads(args_json)
@@ -102,6 +164,11 @@ async def tool_call(name: str, args: dict | str | None = None, args_json: str = 
             return f"ERROR: args_json bukan JSON valid: {exc}"
     if not isinstance(payload, dict):
         return "ERROR: args harus objek"
+    try:
+        from darkcode.tools.base import get_ctx
+        payload = _norm_url(payload, get_ctx(), name)
+    except Exception:
+        payload = _norm_url(payload, None, name)
     return await registry.call(name, payload)
 
 

@@ -10,8 +10,10 @@ VENV_BIN = Path(__file__).resolve().parents[2] / ".venv" / "bin"
 
 from darkcode.tools.base import REGISTRY, ToolSpec
 
-TIMEOUT = 300
-LONG = {"responder_start": 25, "burp_start": 15}
+TIMEOUT = 120
+LONG = {"responder_start": 25, "burp_start": 15, "msf_search": 45,
+        "msf_run": 90, "searchsploit_find": 20, "sqlmap_scan": 150,
+        "gau_urls": 45, "whatweb": 30, "wafw00f": 40}
 
 # nama_tool: (kandidat binary, argv dasar dengan {t} sebagai target, deskripsi)
 SPECS = {
@@ -25,7 +27,7 @@ SPECS = {
  "sslyze_host": (("sslyze",), ["--regular", "{t}"], "Audit TLS via sslyze."),
  "dalfox_xss": (("dalfox",), ["url", "{t}"], "Konfirmasi XSS dengan dalfox."),
  "kxss_reflect": (("kxss",), ["{t}"], "Cari refleksi parameter."),
- "arjun_params": (("arjun",), ["-u", "{t}", "-m", "GET,POST", "-t", "10"], "Enumerasi parameter tersembunyi."),
+ "arjun_params": (("arjun",), ["-u", "{t}", "-m", "GET,POST"], "Enumerasi parameter tersembunyi."),
  "xsstrike_scan": (("xsstrike",), ["-u", "{t}"], "Scan XSS dengan xsstrike."),
  "xsrfprobe_scan": (("xsrfprobe",), ["-u", "{t}"], "Cek CSRF."),
  "commix_scan": (("commix",), ["--url", "{t}", "--batch"], "Uji command injection."),
