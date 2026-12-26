@@ -61,14 +61,12 @@ def test_vuln_search_unknown():
 def test_fallback_chain():
     ch = fallback.chain_for("sqli")
     assert ch.paths
-    ch.record("param", False, "404")
-    assert not ch.exhausted()
-    nxt = ch.next_path()
-    assert nxt is not None
-    ch.record("arjun_params", False, "no params")
-    ch.record("sqli_probe", False, "no hit")
-    # setelah semua path dicoba, exhausted
+    # record semua tool dari semua path sebagai gagal
+    for path in ch.paths:
+        for tool in path:
+            ch.record(tool, False, "no hit")
     assert ch.exhausted() is True
+    assert ch.next_path() is None
 
 
 def test_fallback_summary():

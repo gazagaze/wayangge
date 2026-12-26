@@ -7,7 +7,6 @@ OUT="${WY_LAB_OUT:-$HOME/.wayangge/lab/runs/$(date +%Y%m%d-%H%M%S)}"
 mkdir -p "$OUT"
 echo "[lab_parallel] target=$T workers=$W out=$OUT"
 
-# Jalankan paralel — tiap command ke file sendiri, wait semua
 probe() {
   local name="$1"; shift
   ( "$@" >"$OUT/$name.txt" 2>&1 || true ) &

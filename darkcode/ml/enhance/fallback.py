@@ -39,7 +39,6 @@ class Chain:
         }
 
 
-# Rantai default: dari yang paling murah ke paling mahal
 DEFAULT_CHAINS: dict[str, list[list[str]]] = {
     "sqli": [
         ["param", "sqli_probe"],

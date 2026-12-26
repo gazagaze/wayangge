@@ -1,7 +1,6 @@
 """Pencarian celah sistematis dari fingerprint. Add-on, tidak mengubah prior.py."""
 from __future__ import annotations
 
-# Peta tech -> daftar teknik yang relevan (add-on, tidak menggantikan PRIOR)
 TECH_VULNS: dict[str, list[str]] = {
     "lamp":      ["sqli", "xss", "lfi", "upload", "csrf", "ssti", "xxe", "rce"],
     "php":       ["sqli", "xss", "lfi", "upload", "rce", "ssti", "deser"],
@@ -30,7 +29,6 @@ def candidates_for(tech: str, ctx: dict | None = None) -> list[str]:
         if key in t:
             out.extend(vulns)
 
-    # Context mengubah kandidat
     if ctx.get("waf"):
         out.extend(["waf", "smuggle", "cache", "hostheader"])
     if ctx.get("param_kind") == "numeric":
@@ -40,7 +38,6 @@ def candidates_for(tech: str, ctx: dict | None = None) -> list[str]:
     if ctx.get("graphql"):
         out.extend(["graphql", "nosql", "idor"])
 
-    # Dedup urut
     seen: set[str] = set()
     result: list[str] = []
     for x in out:
