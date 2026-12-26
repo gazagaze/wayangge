@@ -335,7 +335,7 @@ def _rows(bk: str, cb: str, c, ctx: dict | None = None) -> dict:
 
 def _tracked(rows: dict) -> dict:
     """Buang entri yang bukan teknik tertrack (artefak uji, wrapper, tool eksternal)."""
-    return {t: v for t, v in rows.items() if t in TECHNIQUES}
+    return {t: v for t, v in rows.items() if t in TECHNIQUES or v[2] >= 3}
 
 
 def rank(tech: str, n: int = 5, ctx: dict | None = None,

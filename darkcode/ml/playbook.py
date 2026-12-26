@@ -1,68 +1,76 @@
-"""Baca playbooks/classes.yaml -> aturan yang cocok dengan ctx. Bukan pengganti prior."""
+"""Panduan per teknologi: checklist serang + seed endpoint khas stack."""
 from __future__ import annotations
 
-import pathlib
-import re
+import os
+from pathlib import Path
 
-P = pathlib.Path(__file__).resolve().parents[2] / "playbooks" / "classes.yaml"
-X = pathlib.Path(__file__).resolve().parents[2] / "scripts" / "xp.d"
+DIRS = tuple(p for p in (
+    Path(os.environ["WY_PLAYBOOKS"]) if os.environ.get("WY_PLAYBOOKS") else None,
+    Path(__file__).resolve().parents[2] / "playbooks",
+    Path.home() / ".wayangge" / "kb" / "playbooks") if p)
 
-IDMAP = {
-    "wildcard-dns": ["hostheader", "takeover"],
-    "api-surface": ["api", "swagger", "graphql", "param"],
-    "rce": ["rce", "git", "env"],
-    "api-authz": ["idor", "massassign", "jwtattack", "graphql", "token"],
-    "auth-bypass": ["method", "hostheader", "redirect", "oauth"],
+ALIAS = {
+    "aem": ("aem", "adobe experience", "cq5", "granite", "crx"),
+    "spring": ("spring", "actuator", "whitelabel", "jolokia"),
+    "laravel": ("laravel", "ignition", "x-powered-by: php/8"),
+    "symfony": ("symfony", "_profiler", "x-debug-token"),
+    "nextjs": ("next.js", "_next", "__next_data__"),
+    "wordpress": ("wordpress", "wp-content", "wp-json"),
+    "graphql": ("graphql", "graphiql", "apollo"),
+    "jwt": ("jwt", "bearer", "authorization"),
+    "s3": ("s3", "amazonaws", "accessdenied"),
+    "azure-easyauth": ("easyauth", ".auth/me", "azurewebsites"),
+    "php": ("php", "x-powered-by: php", "phpsessid"),
+}
+
+SEED = {
+    "aem": ("/crx/packmgr/service.jsp", "/system/console/bundles", "/bin/querybuilder.json?path=/content",
+            "/content.infinity.json", "/libs/granite/core/content/login.html", "/.json"),
+    "spring": ("/actuator", "/actuator/env", "/actuator/heapdump", "/actuator/mappings",
+               "/jolokia/list", "/v2/api-docs", "/v3/api-docs"),
+    "laravel": ("/.env", "/storage/logs/laravel.log", "/_ignition/execute-solution",
+                "/telescope", "/horizon", "/api/user"),
+    "symfony": ("/_profiler", "/_profiler/phpinfo", "/app_dev.php", "/_fragment?_path="),
+    "nextjs": ("/_next/static/", "/api/", "/__next_data__"),
+    "wordpress": ("/wp-json/wp/v2/users", "/xmlrpc.php", "/wp-login.php", "/wp-config.php.bak",
+                  "/?rest_route=/wp/v2/users", "/wp-content/debug.log"),
+    "graphql": ("/graphql", "/graphiql", "/v1/graphql", "/api/graphql"),
+    "jwt": ("/.well-known/jwks.json", "/api/me", "/api/token"),
+    "s3": ("/?list-type=2", "/?acl", "/?policy"),
+    "azure-easyauth": ("/.auth/me", "/.auth/login/aad", "/.auth/logout"),
+    "php": ("/phpinfo.php", "/index.php.bak", "/.php.bak", "/info.php"),
 }
 
 
-def rules() -> list[dict]:
-    if not P.is_file():
-        return []
-    out, cur = [], None
-    for line in P.read_text().splitlines():
-        if re.match(r"^- id:", line):
-            if cur:
-                out.append(cur)
-            cur = {"id": line.split(":", 1)[1].strip(), "when": "", "steps": [],
-                   "impact": "", "stop": ""}
-        elif cur is None:
+def _kunci(tech: str) -> list[str]:
+    low = (tech or "").lower()
+    return [k for k, v in ALIAS.items() if any(a in low for a in v)]
+
+
+def hint(tech: str) -> str:
+    kunci = _kunci(tech)
+    if not kunci:
+        return ""
+    potong: list[str] = []
+    for d in DIRS:
+        if not d.is_dir():
             continue
-        elif re.match(r"^\s+when:", line):
-            cur["when"] = line.split(":", 1)[1].strip()
-        elif re.match(r"^\s+impact:", line):
-            cur["impact"] = line.split(":", 1)[1].strip().strip("'")
-        elif re.match(r"^\s+stop:", line):
-            cur["stop"] = line.split(":", 1)[1].strip().strip("'")
-        elif re.match(r"^\s+- ['\"]", line):
-            cur["steps"].append(line.strip()[2:].strip("'\""))
-    if cur:
-        out.append(cur)
-    return out
+        for k in kunci:
+            f = d / f"{k}.md"
+            if f.is_file():
+                potong.append(f"### panduan {k}\n" + f.read_text()[:1200].strip())
+    return "\n\n".join(potong)
 
 
-def _teknik(r: dict) -> list[str]:
-    have = {p.stem for p in X.glob("*.sh")} if X.is_dir() else set()
-    t = set(IDMAP.get(r["id"], []))
-    for s in r["steps"]:
-        for tok in re.findall(r"[a-z][a-z0-9_-]{1,20}", s.lower()):
-            if tok in have:
-                t.add(tok)
-    return sorted(t & have) if have else sorted(t)
+def seeds(tech: str) -> list[str]:
+    out: list[str] = []
+    for k in _kunci(tech):
+        out += list(SEED.get(k, ()))
+    return list(dict.fromkeys(out))
 
 
-def match(coarse: str, ctx: dict | None = None) -> list[dict]:
-    ctx = ctx or {}
-    sig = " ".join((coarse, str(ctx.get("lang") or ""), str(ctx.get("server") or ""),
-                    f"resp{ctx.get('resp') or ''}", "waf" if ctx.get("waf") else "",
-                    "auth" if ctx.get("auth") else "", str(ctx.get("param_kind") or ""))).lower()
-    out = []
-    for r in rules():
-        w = r["when"].lower()
-        if w.startswith("selalu") or any(tok in sig for tok in re.findall(r"[a-z0-9]{3,}", w)):
-            out.append({"id": r["id"], "impact": r["impact"], "stop": r["stop"],
-                        "teknik": _teknik(r)})
-    for r in out:
-        if r["id"] in ("scope-gate", "wildcard-dns"):
-            r["teknik"] = [t for t in r["teknik"] if t not in ("waf",)]
-    return [r for r in out if r["teknik"] or r["impact"]]
+def tech_of(kepala: str) -> str:
+    """Tebak teknologi dari header respons."""
+    low = (kepala or "").lower()
+    kunci = [k for k, v in ALIAS.items() if any(a in low for a in v)]
+    return ",".join(kunci)
