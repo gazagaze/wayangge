@@ -1,6 +1,0 @@
-mode: aggressive
-allow: ["*"]
-confirm_only: []
-rate: high
-stop_rule: "3 langkah tanpa progres -> ganti tool, jangan ulang"
-evidence: /tmp/delen/loot/

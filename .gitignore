@@ -18,8 +18,7 @@
 *.pyc
 *.rej
 *.sqlite3
-*~ 
--y/
+*~
 .DS_Store
 .coverage
 .darkcode/
@@ -30,10 +29,8 @@
 .ruff_cache/
 .venv/
 .wy_backup/
-[exit
 __pycache__/
 apikey.txt
-bin/
 build/
 cj.txt
 code.txt
@@ -54,3 +51,49 @@ resolvers.txt
 runs/
 struktur.txt
 wtmp/
+
+# berkas hasil sesi di root
+https:/
+http:/
+tegrity.com/
+app.hubspot.com/
+rest.vulnweb.com/
+anfcorp.com/
+
+# paket deb yang kebetulan ikut
+*.deb
+
+# artefak runtime
+artifacts/
+poc/
+
+# duplikat manual (bukan .bak)
+*.backup
+*.backup_*
+*.backup*
+
+# artefak sesi di root
+/api_probe.txt
+/api_urls.txt
+/crawl.txt
+/bm.js
+/c1.js
+/CAP
+
+# coretan sesi di root
+/dnsx_out.txt
+/httpx_out.txt
+/main.html
+/docs.html
+/lanjut
+/rpc_*.py
+/parse_http_error.py
+/lab_gen.py
+/ml_lab.py
+/ml_train.py
+
+# output enumerasi di root
+/subs.txt
+/targets.txt
+/work/
+scope.yaml
