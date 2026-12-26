@@ -99,6 +99,7 @@ def test_decay_setengah_per_dua_minggu():
 def test_baris_basi_tidak_mendominasi(tmp_path, monkeypatch):
     import time
     monkeypatch.setenv("WY_BANDIT_DB", str(tmp_path / "b.db"))
+    core.init_db()
     now = time.time()
     bk = core.bucket("php")
     c = core.db()

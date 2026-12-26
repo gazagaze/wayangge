@@ -53,3 +53,12 @@ Salin `darkcode/scope.yaml.example` → `darkcode/scope.yaml` dan sesuaikan
 dengan target lab/authorized kamu.
 
 Export evidence default: `/tmp/wy/lab/loot/` (override via `WY_EXPORT`).
+
+## Eval holdout
+
+Jalankan dengan DB bandit kosong supaya ranking tidak terpengaruh outcome sesi sebelumnya:
+
+    WY_BANDIT_DB=/tmp/holdout-empty.db python3 -m darkcode.ml.enhance.eval_holdout 5
+
+Dengan DB kosong, hit@5 = 75% (3/4). Dengan bandit.db produksi yang sudah terisi
+outcome sesi lain, hit@5 bisa turun karena ranking mengikuti outcome historis.
