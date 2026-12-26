@@ -115,3 +115,7 @@ bin/
 *.dll
 darkcode/scope.yaml.personal
 *.personal
+
+# scope personal
+darkcode/scope.yaml.personal
+*.personal
