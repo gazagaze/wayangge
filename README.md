@@ -1,64 +1,61 @@
 # wayangge
 
-Mesin pengujian keamanan otonom. Default: menyerang, bukan sekadar memindai.
+Autonomous security testing engine. Default: attacking, rather than merely scanning.
 
-## Pakai
-    wayangge                 # tanya target; kosong = mode ngobrol
+## Use
+    wayangge                 # ask for target; empty = chat mode
     wayangge --fast --no-probe
-    wayangge --profile <nama> --target <url> --print "<tugas>"
+    wayangge --profile <name> --target <url> --print "<job>"
     wayangge --list-profiles
 
-Mode: `hack` (default untuk target), `chat`. `WY_MODE` dihormati.
+Mode: `hack` (default for target), `chat`. `WY_MODE` dihormati.
 
 ## Profil model
-`~/.wayangge/profiles/<nama>.env` — `DARKCODE_BASE_URL`, `DARKCODE_MODEL`,
+`~/.wayangge/profiles/<name>.env` — `DARKCODE_BASE_URL`, `DARKCODE_MODEL`,
 `ANTHROPIC_API_KEY`, `DARKCODE_MAX_TURNS`. Probe ber-cache 10 menit.
 
-## Siklus kerja
-`wy xp <teknik> <url>` → `verify.sh <tipe> <url> <param> <payload>` → `claim`
-Tipe verify: git_exposure env_exposure backup_file dir_listing sqli_time
+## Work cycle
+`wy xp <technique> <url>` → `verify.sh <type> <url> <param> <payload>` → `claim`
+Verify type: git_exposure env_exposure backup_file dir_listing sqli_time
 sqli_error xss lfi ssrf open_redirect cors default_creds crlf hostheader
 
-## Sesi sendiri
-`bash scripts/sess.sh <url>` — coba daftar/login, simpan cookie ke
-`~/.wayangge/run/<host>/cookies.txt`. Shim memakai jar itu otomatis.
+## A session by oneself
+`bash scripts/sess.sh <url>` — attempt to register/log in; cookies will be saved to
+`~/.wayangge/run/<host>/cookies.txt`. The shim automatically utilizes that cookie file.
 
 ## ML
-`darkcode/ml/` — bandit kontekstual. Outcome dicatat per langkah, `lessons`
-disuntik ke prompt, ranking dipakai `next_tools`. Rotasi otomatis di 20 MB.
+`darkcode/ml/` — contextual bandits. Outcomes are recorded per step, `lessons` are injected into the prompt, and rankings are used for `next_tools`. Automatic rotation occurs at 20 MB.
 
-## Laporan
-Struktur: Terverifikasi / Dugaan / Negatif / Langkah. Ditulis sekali di akhir,
-diekspor ke `/mnt/g/wayangge/<host>/`.
+## Report
+Structure: Verified / Suspected / Negative / In-progress. Written once at the end,
+exported to `/mnt/g/wayangge/<host>/`.
 
-## Peta
+## Map
 net/ recon/ verify/ data/ kb/ ui/ ops/ state/ profiles/ run/
 
-## Etika & Legal
+## Ethics and Legal
 
-Tool ini hanya untuk:
-- Aset milik sendiri
-- Lab/CTF resmi (DVWA, TryHackMe, HackTheBox, Root-Me Challenges, Pentest-Ground)
-- Engagement dengan izin tertulis (bug bounty, pentest kontrak)
+This tool is intended solely for:
+- Assets you own
+- Official labs/CTFs (DVWA, TryHackMe, HackTheBox, Root-Me Challenges, Pentest-Ground)
+- Engagements with written authorization (bug bounties, contracted penetration tests)
 
-**DILARANG** menggunakan terhadap target publik tanpa izin tertulis.
-Pengguna bertanggung jawab penuh atas kepatuhan hukum (UU ITE, CFAA, dan
-hukum siber di yurisdiksi masing-masing).
-
+**FORBIDDEN** ...used against a target audience without written permission.
+The user bears full responsibility for legal compliance (the ITE Law, the CFAA, and cyber laws in their respective jurisdictions).
 Tidak ada garansi. Lihat LICENSE.
 
-## Konfigurasi
+## Configuration
 
-Salin `darkcode/scope.yaml.example` → `darkcode/scope.yaml` dan sesuaikan
-dengan target lab/authorized kamu.
+Copy `darkcode/scope.yaml.example` to `darkcode/scope.yaml` and adjust it
+according to your lab/authorized target.
 
-Export evidence default: `/tmp/wy/lab/loot/` (override via `WY_EXPORT`).
+Default export location for evidence: `/tmp/wy/lab/loot/` (can be overridden via `WY_EXPORT`).
 
 ## Eval holdout
 
-Jalankan dengan DB bandit kosong supaya ranking tidak terpengaruh outcome sesi sebelumnya:
+Run with an empty bandit DB so that the ranking is not influenced by the outcomes of previous sessions:
 
     WY_BANDIT_DB=/tmp/holdout-empty.db python3 -m darkcode.ml.enhance.eval_holdout 5
 
-Dengan DB kosong, hit@5 = 75% (3/4). Dengan bandit.db produksi yang sudah terisi
-outcome sesi lain, hit@5 bisa turun karena ranking mengikuti outcome historis.
+With an empty DB, hit@5 = 75% (3/4). With a production `bandit.db` that already contains
+outcomes from other sessions, the hit@5 may decrease because the ranking reflects historical outcomes.
