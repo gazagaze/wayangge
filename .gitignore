@@ -119,3 +119,5 @@ darkcode/scope.yaml.personal
 # scope personal
 darkcode/scope.yaml.personal
 *.personal
+darkcode/profiles/*.env
+darkcode/profiles/
