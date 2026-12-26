@@ -1,0 +1,100 @@
+#!/usr/bin/env python3
+"""Shared fail-closed proof linkage checks. No network access."""
+import json
+import pathlib
+import re
+from urllib.parse import urlparse
+
+PROOF_DIR = pathlib.Path("/tmp/wy/proof")
+CLAIMS_FILE = pathlib.Path("/tmp/wy/claims.json")
+
+
+def technique(claim):
+    value = claim.get("tek") or (str(claim.get("klaim") or "").split() or [""])[0]
+    return str(value).strip().lower()
+
+
+def host(value):
+    value = str(value or "").strip()
+    if not value:
+        return ""
+    parsed = urlparse(value if "://" in value else "//" + value)
+    result = (parsed.hostname or "").lower().rstrip(".")
+    return result
+
+
+def in_scope(proof_url, target):
+    ph, th = host(proof_url), host(target)
+    return bool(ph and th and (ph == th or ph.endswith("." + th)))
+
+
+def load_proofs(directory=PROOF_DIR):
+    result = []
+    if not directory.is_dir():
+        return result
+    for path in sorted(directory.glob("*.json")):
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            if not isinstance(data, dict):
+                continue
+            tek = str(data.get("tek") or "").strip().lower()
+            url = str(data.get("url") or "").strip()
+            response = str(data.get("response") or "").strip()
+            if not tek or not url or not response:
+                continue
+            if response in {"-", "?", "lihat chain.log"}:
+                continue
+            result.append(data)
+        except (OSError, ValueError, TypeError):
+            continue
+    return result
+
+
+def matching_proof(claim, target, proofs=None):
+    tek = technique(claim)
+    if not tek:
+        return None
+    proofs = load_proofs() if proofs is None else proofs
+    claim_text = str(claim.get("klaim") or "")
+    mentioned_hosts = re.findall(
+        r"(?:https?://)?(?:[a-z0-9-]+\.)+[a-z]{2,}",
+        claim_text.lower()
+    )
+    for proof in proofs:
+        if str(proof.get("tek") or "").strip().lower() != tek:
+            continue
+        url = str(proof.get("url") or "")
+        if not in_scope(url, target):
+            continue
+        if mentioned_hosts and not any(
+            host(url) == host(item) for item in mentioned_hosts
+        ):
+            continue
+        return proof
+    return None
+
+
+def validate_claim(claim, target, proofs=None):
+    if not isinstance(claim, dict):
+        return False, "format klaim tidak valid", None
+    if not technique(claim):
+        return False, "teknik tidak ditentukan", None
+    proof = matching_proof(claim, target, proofs)
+    if proof is None:
+        return False, "proof cocok untuk teknik dan target tidak ditemukan", None
+    response = str(proof.get("response") or "").strip()
+    if len(response) < 8:
+        return False, "isi proof terlalu pendek", None
+    return True, "proof cocok secara teknik dan target", proof
+
+
+def severity(proof):
+    """Severity is unassessed unless independently impact-assessed."""
+    if not isinstance(proof, dict):
+        return "unassessed"
+    value = str(proof.get("severity") or "").lower()
+    if proof.get("impact_assessed") is not True:
+        return "unassessed"
+    if value not in {"info", "low", "medium", "high", "critical"}:
+        return "unassessed"
+    return value
