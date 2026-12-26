@@ -1,3 +1,4 @@
+# Copy ke darkcode/scope.yaml dan sesuaikan dengan target lab/authorized kamu.
 mode: safe
 allow: []
 confirm_only: ["*"]

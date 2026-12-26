@@ -97,3 +97,14 @@ poc/
 /targets.txt
 /work/
 scope.yaml
+scripts/wordlists/dirs.txt
+
+# scope personal (pakai scope.yaml.example sebagai template)
+darkcode/scope.yaml
+scope.yaml
+
+# vendor tool offensive pihak ketiga (install sendiri via scripts/install-arsenal.sh)
+vendor/
+
+# wordlist besar — install sendiri
+scripts/wordlists/dirs.txt
