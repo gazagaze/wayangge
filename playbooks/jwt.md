@@ -1,0 +1,5 @@
+- `alg:none` — hapus signature, ganti header `{"alg":"none"}`.
+- `kid` traversal: `../../../../dev/null` + signature kosong.
+- HS256 lemah: `hashcat -m 16500`.
+- JWKS terbuka → forge kalau `kid` bisa ditunjuk.
+- Cek klaim `role`/`admin` bisa diubah tanpa invalidasi.

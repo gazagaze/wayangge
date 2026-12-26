@@ -1,0 +1,5 @@
+- `/phpinfo.php` = path, modul, env, kadang kredensial.
+- `.php.bak`, `.php~`, `.php.swp` = source bocor.
+- `PHPSESSID` tanpa HttpOnly/SameSite.
+- Type juggling: kirim array `?id[]=1`, `?q[]=x`.
+- `?=PHP` di query, dan `%00` untuk truncation.

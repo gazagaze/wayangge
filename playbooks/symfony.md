@@ -1,0 +1,5 @@
+- `/_profiler` dan `/_profiler/phpinfo` = bocoran env + token.
+- `/app_dev.php` kalau mode dev masih aktif.
+- `/_fragment?_path=` = SSRF/injeksi internal.
+- `X-Debug-Token` di respons membuka panel profiler.
+- Cek `/_profiler/latest?panel=request` untuk header asli.

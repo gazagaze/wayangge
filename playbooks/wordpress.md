@@ -1,0 +1,5 @@
+- `/wp-json/wp/v2/users` enumerasi user, `/xmlrpc.php` brute + pingback SSRF.
+- `/wp-config.php.bak`, `.swp`, `~` = kredensial DB.
+- `/wp-content/debug.log` dan `/wp-content/uploads/` listing.
+- `/?rest_route=/wp/v2/users` kalau permalink memblokir.
+- Versi plugin: baca `readme.txt`, lalu searchsploit.

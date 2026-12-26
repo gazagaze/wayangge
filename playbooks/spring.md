@@ -1,0 +1,6 @@
+- `/actuator/env` bocor properti; cari `spring.datasource.password`.
+- `/actuator/heapdump` unduh, `grep -a password` untuk kredensial hidup.
+- `/actuator/mappings` daftar semua rute internal.
+- `/jolokia/list` bisa MBean call = RCE.
+- Spring4Shell: `class.module.classLoader.resources.context.parent.pipeline...` di data binding.
+- SpEL di parameter: `#{7*7}`.

@@ -1,0 +1,5 @@
+- Introspection: `{__schema{types{name fields{name}}}}`.
+- Field suggestion: kirim field salah, baca "did you mean".
+- Batching `[{},{},{}]` untuk brute OTP/login.
+- Alias overloading untuk bypass rate limit.
+- `/graphiql` terbuka = dokumentasi penuh.

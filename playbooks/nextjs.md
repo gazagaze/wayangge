@@ -1,0 +1,5 @@
+- `__NEXT_DATA__` di HTML bocor props, kadang API key.
+- `/_next/static/chunks/*.js` → cari `api/` dan token di bundle.
+- Sourcemap: `/_next/static/chunks/<f>.js.map`.
+- Middleware bypass: header `x-middleware-subrequest: middleware`.
+- RSC: `?_rsc=` dan header `RSC: 1` untuk ambil payload server.

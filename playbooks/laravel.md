@@ -1,0 +1,5 @@
+- `/.env` 200 = kunci APP_KEY + DB; cek `APP_DEBUG=true`.
+- Debug nyala → `/x` 500 bocor stack + path.
+- Ignition CVE-2021-3129: `/_ignition/execute-solution` → RCE via log poisoning.
+- `/storage/logs/laravel.log` dan `/telescope/requests` sering terbuka.
+- Mass assignment: kirim `role=admin`,`is_admin=1` di POST.

@@ -1,0 +1,4 @@
+- `/.auth/me` bocor identitas + token.
+- `/.auth/login/aad` → alur auth; `post_login_redirect_url` open redirect.
+- Forge `X-MS-CLIENT-PRINCIPAL` base64 JSON dengan role admin kalau gak divalidasi.
+- `/.auth/logout?post_logout_redirect_uri=`.
