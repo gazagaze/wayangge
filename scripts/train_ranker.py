@@ -1,0 +1,87 @@
+#!/usr/bin/env python3
+"""Latih ranker dari outcomes berperingkat."""
+from __future__ import annotations
+import json, pathlib, sys
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
+from darkcode.agent.kelas import KELAS
+from darkcode.ml import ranker
+from darkcode.tools import mlbridge
+
+T2K = {}
+for _k in KELAS:
+    T2K[_k] = _k
+    try:
+        for _t in mlbridge._resolve(_k):
+            T2K.setdefault(_t, _k)
+    except Exception:
+        pass
+
+
+O = pathlib.Path.home() / ".wayangge" / "kb" / "outcomes.jsonl"
+FASE = {n: i for i, n in enumerate(("fp", "probe", "inject", "leak", "exploit", "loot"))}
+BUCKET = (
+    (("php", "laravel", "symfony", "codeigniter", "lamp"), "lamp"),
+    (("wordpress", "drupal", "joomla", "cms"), "cms"),
+    (("iis", "aspnet", "asp", "aspx", "webforms"), "iis"),
+    (("azure", "b2c", "aad", "oauth", "saml", "oidc"), "idp"),
+    (("angular", "react", "vue", "spa", "next"), "spa"),
+    (("graphql", "gql"), "graphql"),
+    (("s3", "blob", "bucket", "minio", "storage"), "storage"),
+    (("nginx", "apache", "httpd"), "lamp"),
+    (("cloudflare", "akamai", "imperva", "waf"), "wafed"),
+    (("java", "spring", "jsp"), "java"),
+    (("node", "express"), "node"),
+    (("aws", "cloudfront"), "aws"),
+)
+
+
+from darkcode.agent.kelas import bucket as _bucket_mod
+
+
+def _bucket(tech: str) -> str:
+    t = (tech or "").lower()
+    for kata, b in BUCKET:
+        if any(k in t for k in kata):
+            return b
+    return ""
+
+
+per: dict[str, dict[str, tuple[float, dict]]] = {}
+
+for line in O.read_text(errors="ignore").splitlines()[-200000:]:
+    try:
+        d = json.loads(line)
+    except Exception:
+        continue
+    _kl = T2K.get(d.get("tool") or "")
+    if not _kl:
+        continue
+    k = KELAS[_kl]
+    b = _bucket(d.get("tech") or "")
+    rw = min(float(d.get("yield_") or d.get("yield") or 0), 3.0) / 3.0
+    rw = 0.7 * rw + 0.3 * float(d.get("reward") or 0)
+    f = {"af_tech": 1.0 if b and b in (k.get("tech") or ()) else 0.0,
+         "fase_dini": 1.0 / (1 + FASE.get(k["phase"], 9)),
+         "punya_verify": 1.0 if k.get("verify") else 0.0,
+         "pernah_menang": rw,
+         "jarak_kelas": 1.0 if b == _bucket(" ".join(k.get("tech") or ())) else 0.0,
+         "biaya": 0.0}
+    slot = per.setdefault(d.get("tech") or "", {})
+    lama = slot.get(_kl)
+    if lama is None or rw > lama[0]:
+        slot[_kl] = (rw, f)
+
+pas = []
+for tech, kelas in per.items():
+    if len(kelas) < 2:
+        continue
+    baris = sorted(kelas.items(), key=lambda x: -x[1][0])
+    for i in range(len(baris)):
+        for j in range(i + 1, len(baris)):
+            if baris[i][1][0] > baris[j][1][0]:
+                pas.append((baris[i][1][1], baris[j][1][1]))
+if not pas:
+    sys.exit("belum ada pasangan berperingkat")
+ranker.latih(pas)
+print("pasangan:", len(pas))
+print(ranker.status())
