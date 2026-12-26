@@ -69,7 +69,12 @@ def test_history_dipangkas():
 
 
 def test_tool_sama_berulang_dihentikan():
-    script = [{"text": "lagi", "calls": [{"id": "c1", "name": "external_status", "args": {}}]}]
+    # 3x call yang sama -> deteksi stagnan -> sesi ditutup
+    script = [
+        {"text": "lagi", "calls": [{"id": f"c{i}", "name": "external_status", "args": {}}]}
+        for i in range(3)
+    ]
     text, seen = asyncio.run(_run(script, cfg=CfgLuas()))
     assert text == "lagi"
-    assert any("berulang" in body for kind, body in seen)
+    # setelah refactor, deteksi loop memakai kata "stagnan" bukan "berulang"
+    assert any("stagnan" in body for kind, body in seen)
