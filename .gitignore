@@ -108,3 +108,10 @@ vendor/
 
 # wordlist besar — install sendiri
 scripts/wordlists/dirs.txt
+
+# binary Windows (procdump.exe — pihak ketiga, jangan redistribute)
+bin/
+*.exe
+*.dll
+darkcode/scope.yaml.personal
+*.personal
