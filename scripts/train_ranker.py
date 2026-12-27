@@ -105,7 +105,31 @@ if uji_set:
         ranked = sorted([("a", a), ("c", c)], key=lambda x: -ranker.skor(b, x[1]))
         vals.append(_ndcg([nm for nm, _ in ranked], {"a"}, k=2))
     ndcg = sum(vals) / len(vals) if vals else 0.0
-ranker._meta_tulis({"ndcg_holdout": ndcg, "n_latih": len(latih_set), "n_uji": len(uji_set)})
+# evaluasi ranker vs prior di evalset/dev (kalau ada)
+eval_score = None
+prior_score = None
+try:
+    import subprocess, sys as _sys
+    _r = subprocess.run([_sys.executable, str(pathlib.Path(__file__).with_name("eval.py")),
+                         "--mode", "ranker", "-n", "3"],
+                        capture_output=True, text=True, timeout=120)
+    for _line in _r.stdout.splitlines():
+        if _line.startswith("SKOR="):
+            eval_score = float(_line.split("SKOR=")[1].split()[0])
+    _r2 = subprocess.run([_sys.executable, str(pathlib.Path(__file__).with_name("eval.py")),
+                          "--mode", "prior", "-n", "3"],
+                         capture_output=True, text=True, timeout=120)
+    for _line in _r2.stdout.splitlines():
+        if _line.startswith("SKOR="):
+            prior_score = float(_line.split("SKOR=")[1].split()[0])
+except Exception:
+    pass
+_meta = {"ndcg_holdout": ndcg, "n_latih": len(latih_set), "n_uji": len(uji_set)}
+if eval_score is not None:
+    _meta["eval_score"] = eval_score
+if prior_score is not None:
+    _meta["prior_score"] = prior_score
+ranker._meta_tulis(_meta)
 print(f"akurasi pasangan holdout: {ndcg:.3f}")
 print("pasangan:", len(pas))
 print(ranker.status())

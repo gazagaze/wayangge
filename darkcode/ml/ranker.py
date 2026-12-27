@@ -104,7 +104,17 @@ def layak() -> bool:
     if not b:
         return False
     aktif = sum(1 for k in ("af_tech", "fase_dini", "punya_verify") if abs(b.get(k, 0.0)) > 1e-3)
-    return aktif >= 2 and float(meta().get("ndcg_holdout") or 0.0) >= AMBANG_NDCG
+    if aktif < 2:
+        return False
+    m = meta()
+    if float(m.get("ndcg_holdout") or 0.0) < AMBANG_NDCG:
+        return False
+    # cek skor eval vs prior — kalau ranker lebih buruk, jangan aktif
+    ev = m.get("eval_score")
+    pr = m.get("prior_score")
+    if ev is not None and pr is not None:
+        return float(ev) >= float(pr)
+    return True
 
 
 def status() -> str:

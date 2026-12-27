@@ -223,19 +223,24 @@ def urutan_teknik(tech: str, n: int = 5, ctx: dict | None = None) -> list[str]:
     """Sama seperti urutan tapi mengembalikan nama teknik (untuk evaluasi)."""
     from darkcode.ml import core
     ctx = ctx or {}
-    band = core.rank_prior(bucket(tech) or tech or "recon", max(n * 4, n), ctx=ctx or None)
+    band = core.rank_prior(tech or "recon", max(n * 4, n), ctx=ctx or None)
     if len(band) < 2:
         return band[:n]
     try:
         from darkcode.agent.kelas import KELAS, URUT_FASE
         from darkcode.ml import ranker
         from darkcode.ml.features import bucket as fbucket
+        if not ranker.layak():
+            return band[:n]
         b = fbucket(tech, ctx)
         pasangan = []
         for t in band:
             v = KELAS.get(t)
             if v is None:
-                return band[:n]
+                pasangan.append((t, {
+                    "af_tech": 0.0, "fase_dini": 0.0, "punya_verify": 0.0,
+                    "jarak_kelas": 0.0, "biaya": 0.0}))
+                continue
             b_kelas = fbucket(" ".join(v.get("tech") or ()), ctx)
             pasangan.append((t, {
                 "af_tech": 1.0 if b and b in (v.get("tech") or ()) else 0.0,

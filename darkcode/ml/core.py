@@ -403,6 +403,19 @@ def rank(tech: str, n: int = 5, ctx: dict | None = None,
     return policy.rank(rows, n, rng, total_n, pref)
 
 
+def _rows_for(tech: str, ctx: dict | None = None) -> dict:
+    """Ambil rows arm dari DB untuk tech tertentu — dipakai rank_linucb/hook/ensemble."""
+    bk, cb = bucket(tech, ctx), features.coarse(tech, ctx)
+    _ensure_db_initialized()
+    c = db()
+    try:
+        rows = _rows(bk, cb, c, ctx)
+    finally:
+        c.close()
+    rows = {t: v for t, v in _tracked(rows).items() if t in TECHNIQUES or v[2] >= 3}
+    return rows
+
+
 def rank_prior(tech: str, n: int = 5, ctx: dict | None = None) -> list[str]:
     cb, bk = features.coarse(tech, ctx), bucket(tech, ctx)
     merged: dict[str, list[float]] = {}

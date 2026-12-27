@@ -384,6 +384,11 @@ def _invoke(call: ToolCall, emit: Emitter, duplicate: bool = False) -> Awaitable
             # --- end trap/bug ---
             ml_core.record(call.name, tech, exit_code, yield_, target=str(tgt), rank=_n,
                            ctx=ctx_d, verified=verified, duplicate=duplicate)
+            try:
+                from darkcode.ml.policy import update_linucb
+                update_linucb(call.name, tech, ctx_d, float(yield_))
+            except Exception:
+                pass
             if verified and str(tgt):
                 kunci = (call.name, str(tgt))
                 sudah = getattr(ml_core, "_dilapor", None)

@@ -35,7 +35,7 @@ def ndcg(order, exp, k=5):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("-n", type=int, default=40); ap.add_argument("--seed", type=int, default=0)
-    ap.add_argument("--dir", default="evalset/dev"); ap.add_argument("--mode", choices=["bandit", "prior", "ranker"], default="bandit")
+    ap.add_argument("--dir", default="evalset/dev"); ap.add_argument("--mode", choices=["bandit", "prior", "ranker", "linucb"], default="bandit")
     ap.add_argument("--record", action="store_true"); ap.add_argument("--save", action="store_true")
     a = ap.parse_args()
     if a.save:
@@ -50,6 +50,10 @@ def main():
             if a.mode == "ranker":
                 from darkcode.tools.mlbridge import urutan_teknik
                 top = urutan_teknik(_tech(e), 5, ctx=ctx)
+            elif a.mode == "linucb":
+                from darkcode.ml.policy import rank_linucb
+                rows = core._rows_for(_tech(e), ctx) if hasattr(core, "_rows_for") else {}
+                top = rank_linucb(rows, 5, tech=_tech(e), ctx=ctx) if rows else core.rank(_tech(e), 5, ctx=ctx, seed=a.seed*100003+i)
             else:
                 top = (core.rank_prior(_tech(e), 5, ctx=ctx) if a.mode == "prior"
                    else core.rank(_tech(e), 5, ctx=ctx, seed=a.seed*100003+i))

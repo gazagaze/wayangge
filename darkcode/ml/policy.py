@@ -64,6 +64,11 @@ def rank_linucb(rows: dict, n: int, tech: str = "", ctx: dict | None = None,
         _ARMS = _json.loads(_AP.read_text())
     except Exception:
         _ARMS = list(rows.keys())[:max(n, 40)]
+        try:
+            _AP.parent.mkdir(parents=True, exist_ok=True)
+            _AP.write_text(_json.dumps(_ARMS))
+        except OSError:
+            pass
     arms = [a for a in _ARMS if a in rows]
     if not arms:
         arms = list(rows.keys())[:max(n, 16)]
@@ -108,9 +113,35 @@ def update_linucb(arm: str, tech: str, ctx: dict | None, reward: float) -> None:
     try:
         from .linucb import LinUCB, build_features
         import json as _json, pathlib as _pl
-        _AP = _pl.Path.home()/"~/.wayangge"/"linucb_arms.json"
-        _MP = _pl.Path.home()/"~/.wayangge"/"linucb.npz"
+        _AP = _pl.Path.home()/".wayangge"/"linucb_arms.json"
+        _MP = _pl.Path.home()/".wayangge"/"linucb.npz"
         arms = _json.loads(_AP.read_text())
+        if arm not in arms:
+            try:
+                from darkcode.tools.mlbridge import _ALIAS
+                for teknik, tools in _ALIAS.items():
+                    if arm in tools and teknik in arms:
+                        arm = teknik
+                        break
+            except Exception:
+                pass
+        if arm not in arms:
+            # mapping otomatis berdasarkan substring nama tool
+            _MAP = {
+                "sql": "sqli", "sqli": "sqli", "xss": "xss", "dalfox": "xss",
+                "xsstrike": "xssinject", "commix": "cmd", "jwt": "jwtattack",
+                "trufflehog": "secret", "gitleaks": "secret",
+                "dir_bruteforce": "fuzz", "ffuf": "fuzz", "gobuster": "fuzz",
+                "arjun": "param", "paramspider": "param", "cors": "cors",
+                "xsrf": "csrf", "ssrf": "ssrf", "lfi": "lfi",
+                "upload": "upload", "graphql": "graphql", "swagger": "swagger",
+                "git": "git", "env": "env", "backup": "backup",
+            }
+            low = arm.lower()
+            for sub, teknik in _MAP.items():
+                if sub in low and teknik in arms:
+                    arm = teknik
+                    break
         if arm not in arms:
             return
         model = LinUCB.load(_MP, n_arms=len(arms), alpha=0.5)
