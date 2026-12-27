@@ -49,7 +49,7 @@ def main():
         for i in range(a.n):
             if a.mode == "ranker":
                 from darkcode.tools.mlbridge import urutan_teknik
-                top = urutan_teknik(_tech(e), 5)
+                top = urutan_teknik(_tech(e), 5, ctx=ctx)
             else:
                 top = (core.rank_prior(_tech(e), 5, ctx=ctx) if a.mode == "prior"
                    else core.rank(_tech(e), 5, ctx=ctx, seed=a.seed*100003+i))

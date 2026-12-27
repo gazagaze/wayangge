@@ -187,7 +187,8 @@ async def paksa(tech: str = "", sudah: set | None = None) -> tuple[str, dict] | 
     return None
 
 
-def urutan(tech: str, n: int = 10) -> list[str]:
+
+def urutan(tech: str, n: int = 10, ctx: dict | None = None) -> list[str]:
     """Bandit + ranker. Ranker hanya menyusun ulang hasil bandit, tidak menambah/mengurangi."""
     band = _urut(tech or "recon", n)
     if len(band) < 2:
@@ -195,15 +196,20 @@ def urutan(tech: str, n: int = 10) -> list[str]:
     try:
         from darkcode.agent.kelas import KELAS, URUT_FASE
         from darkcode.ml import ranker
+        from darkcode.ml.features import bucket as fbucket
+        ctxd = ctx or {}
+        b = fbucket(tech, ctxd)
         pasangan = []
         for t in band:
             fit = None
             for k, v in KELAS.items():
                 if t == v.get("xp") or k in t:
-                    fit = {"af_tech": 1.0 if bucket(tech) and bucket(tech) in (v.get("tech") or ()) else 0.0,
+                    b_kelas = fbucket(" ".join(v.get("tech") or ()), ctxd)
+                    fit = {"af_tech": 1.0 if b and b in (v.get("tech") or ()) else 0.0,
                            "fase_dini": 1.0 / (1 + URUT_FASE.get(v["phase"], 9)),
                            "punya_verify": 1.0 if v.get("verify") else 0.0,
-                           "pernah_menang": 0.0, "jarak_kelas": 1.0, "biaya": 0.0}
+                           "jarak_kelas": 1.0 if b == b_kelas else 0.0,
+                           "biaya": 0.0}
                     break
             if fit is None:
                 return band
@@ -212,25 +218,31 @@ def urutan(tech: str, n: int = 10) -> list[str]:
     except Exception:
         return band
 
-def urutan_teknik(tech: str, n: int = 5) -> list[str]:
+
+def urutan_teknik(tech: str, n: int = 5, ctx: dict | None = None) -> list[str]:
     """Sama seperti urutan tapi mengembalikan nama teknik (untuk evaluasi)."""
     from darkcode.ml import core
-    band = core.rank_prior(bucket(tech) or tech or "recon", max(n * 4, n))
+    ctx = ctx or {}
+    band = core.rank_prior(bucket(tech) or tech or "recon", max(n * 4, n), ctx=ctx or None)
     if len(band) < 2:
         return band[:n]
     try:
         from darkcode.agent.kelas import KELAS, URUT_FASE
         from darkcode.ml import ranker
+        from darkcode.ml.features import bucket as fbucket
+        b = fbucket(tech, ctx)
         pasangan = []
         for t in band:
             v = KELAS.get(t)
             if v is None:
                 return band[:n]
+            b_kelas = fbucket(" ".join(v.get("tech") or ()), ctx)
             pasangan.append((t, {
-                "af_tech": 1.0 if bucket(tech) and bucket(tech) in (v.get("tech") or ()) else 0.0,
+                "af_tech": 1.0 if b and b in (v.get("tech") or ()) else 0.0,
                 "fase_dini": 1.0 / (1 + URUT_FASE.get(v["phase"], 9)),
                 "punya_verify": 1.0 if v.get("verify") else 0.0,
-                "pernah_menang": 0.0, "jarak_kelas": 1.0, "biaya": 0.0}))
+                "jarak_kelas": 1.0 if b == b_kelas else 0.0,
+                "biaya": 0.0}))
         return ranker.urut(pasangan)[:n]
     except Exception:
         return band[:n]

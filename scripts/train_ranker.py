@@ -67,7 +67,6 @@ for line in O.read_text(errors="ignore").splitlines()[-200000:]:
     f = {"af_tech": 1.0 if b and b in (k.get("tech") or ()) else 0.0,
          "fase_dini": 1.0 / (1 + FASE.get(k["phase"], 9)),
          "punya_verify": 1.0 if k.get("verify") else 0.0,
-         "pernah_menang": rw,
          "jarak_kelas": 1.0 if b == _bucket(" ".join(k.get("tech") or ())) else 0.0,
          "biaya": 0.0}
     slot = per.setdefault(d.get("tech") or "", {})
@@ -99,12 +98,13 @@ for a, c in uji_set:
             benar.setdefault("_", set())
 ndcg = 0.0
 if uji_set:
+    from darkcode.ml.ranker import ndcg as _ndcg
     b = ranker._muat()
-    akur = 0
+    vals = []
     for a, c in uji_set:
-        akur += 1 if ranker.skor(b, a) > ranker.skor(b, c) else 0
-    akur /= len(uji_set)
-    ndcg = akur
+        ranked = sorted([("a", a), ("c", c)], key=lambda x: -ranker.skor(b, x[1]))
+        vals.append(_ndcg([nm for nm, _ in ranked], {"a"}, k=2))
+    ndcg = sum(vals) / len(vals) if vals else 0.0
 ranker._meta_tulis({"ndcg_holdout": ndcg, "n_latih": len(latih_set), "n_uji": len(uji_set)})
 print(f"akurasi pasangan holdout: {ndcg:.3f}")
 print("pasangan:", len(pas))

@@ -2,8 +2,8 @@ from darkcode.ml import ranker
 
 
 def test_normalisasi_membatasi_nilai():
-    n = ranker.normal({"af_tech": 5, "pernah_menang": 9, "fase_dini": 0.33})
-    assert n["af_tech"] == 1.0 and n["pernah_menang"] == 1.0
+    n = ranker.normal({"af_tech": 5, "jarak_kelas": 9, "fase_dini": 0.33})
+    assert n["af_tech"] == 1.0 and n["jarak_kelas"] == 1.0
     assert 0 < n["fase_dini"] < 1
 
 

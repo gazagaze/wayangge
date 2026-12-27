@@ -8,7 +8,7 @@ import pathlib
 
 W = pathlib.Path.home() / ".wayangge" / "kb" / "ranker.json"
 M = pathlib.Path.home() / ".wayangge" / "kb" / "ranker.meta.json"
-FITUR = ("af_tech", "fase_dini", "punya_verify", "pernah_menang", "jarak_kelas", "biaya")
+FITUR = ("af_tech", "fase_dini", "punya_verify", "jarak_kelas", "biaya")
 LR = 0.05
 EPOCH = 40
 L2 = 0.002
@@ -49,7 +49,6 @@ def normal(f: dict) -> dict:
     """Skala fitur ke 0..1 supaya bobot sebanding."""
     out = dict(f)
     out["fase_dini"] = float(f.get("fase_dini") or 0.0)
-    out["pernah_menang"] = min(float(f.get("pernah_menang") or 0.0), 1.0)
     for k in ("af_tech", "punya_verify", "jarak_kelas"):
         out[k] = min(max(float(f.get(k) or 0.0), 0.0), 1.0)
     out["biaya"] = min(float(f.get("biaya") or 0.0), 1.0)
