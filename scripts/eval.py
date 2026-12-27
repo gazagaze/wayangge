@@ -80,6 +80,8 @@ def main():
             h1 += 1.0 if top and top[0] in exp else 0.0
             h5 += len(set(top) & exp)/len(exp); mr += mrr(top, exp); nd += ndcg(top, exp)
             if a.record:
+                import os as _os
+                _os.environ["WY_OUTCOMES_EVAL"] = "1"
                 for ri, cand in enumerate(top[:5]):
                     core.record(cand, _tech(e), 0, 1 if cand in exp else 0, target=e["target"], ctx=ctx)
         h1, h5, mr, nd = h1/a.n, h5/a.n, mr/a.n, nd/a.n

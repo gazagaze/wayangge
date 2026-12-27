@@ -82,6 +82,9 @@ def latih(pasangan: list[tuple[dict, dict]], holdout_ratio: float = 0.2) -> dict
     m = meta()
     m["ndcg_holdout"] = round(sum(nd) / len(nd), 4) if nd else 0.0
     _meta_tulis(m)
+    # af_tech negatif = korelasi terbalik di data production — clip ke 0
+    if b.get("af_tech", 0.0) < 0:
+        b["af_tech"] = 0.0
     _simpan(b)
     return b
 

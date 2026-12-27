@@ -125,10 +125,11 @@ def write_lock():
             os.close(fd)
 
 
-def _journal_has_event(event_id):
-    if not OUT.exists():
+def _journal_has_event(event_id, path=None):
+    _p = path or OUT
+    if not _p.exists():
         return False
-    with OUT.open("r", encoding="utf-8") as stream:
+    with _p.open("r", encoding="utf-8") as stream:
         for line in stream:
             try:
                 if json.loads(line).get("event_id") == event_id:
@@ -290,10 +291,13 @@ def record(tool: str, tech: str, exit_code: int, yield_: int, target: str = "",
 
     with write_lock():
         _init_db_locked()
-        if not os.getenv("WY_NO_OUT") and not _journal_has_event(eid):
-            OUT.parent.mkdir(parents=True, exist_ok=True)
-            _rotate(OUT)
-            with OUT.open("a", encoding="utf-8") as stream:
+        _out_path = OUT
+        if os.getenv("WY_OUTCOMES_EVAL"):
+            _out_path = OUT.parent / "outcomes_eval.jsonl"
+        if not os.getenv("WY_NO_OUT") and not _journal_has_event(eid, _out_path):
+            _out_path.parent.mkdir(parents=True, exist_ok=True)
+            _rotate(_out_path)
+            with _out_path.open("a", encoding="utf-8") as stream:
                 stream.write(json.dumps(rec, ensure_ascii=False) + "\n")
                 stream.flush()
                 os.fsync(stream.fileno())
