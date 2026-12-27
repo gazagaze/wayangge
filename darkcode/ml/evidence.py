@@ -8,7 +8,7 @@ import re
 PROOF = (r"root:x:0", r"<\?xml", r"you have an error in your sql", r"sql syntax",
          r"access-control-allow-origin", r"\"access_token\"", r"eyJ[A-Za-z0-9_-]{10,}\.",
          r"index of /", r"\[core\]", r"ami-id", r"AKIA[0-9A-Z]{16}",
-         r"BEGIN (RSA|OPENSSH|PRIVATE)", r"\"id\"\s*:\s*\d+", r"\"(order|invoice|transaction|merchant|buyer|customer)_?id\"\s*:", r"\"data\"\s*:\s*[\{\[]", r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}", r"\"amount\"\s*:")
+         r"BEGIN (RSA|OPENSSH|PRIVATE)", r"\"id\"\s*:\s*\d+", r"\"(order|invoice|transaction|merchant|buyer|customer)_?id\"\s*:", r"\"data\"\s*:\s*[\{\[]", r"\"items\"\s*:\s*\[", r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}", r"\"amount\"\s*:")
 NEG = (r"tidak ditemukan", r"no result", r"not found", r"0 (match|hasil)",
        r'"message"\s*:\s*"(missing|invalid|failed|error)',
        r'"error"\s*:\s*"')

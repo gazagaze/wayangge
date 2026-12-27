@@ -22,8 +22,10 @@ def ensemble_rank(tech: str = "", k: int = 5, ctx: dict | None = None,
 
     if rows:
         try:
-            sources.append(policy.rank_linucb(rows, max(k * 3, 15),
-                                             tech=tech, ctx=ctx, rng=rng))
+            import pathlib as _pl
+            if (_pl.Path.home()/".wayangge"/"linucb.npz").exists():
+                sources.append(policy.rank_linucb(rows, max(k * 3, 15),
+                                                 tech=tech, ctx=ctx, rng=rng))
         except Exception:
             pass
 

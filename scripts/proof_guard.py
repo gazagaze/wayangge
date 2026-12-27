@@ -37,9 +37,22 @@ def host(value):
     return result
 
 
+def _root_domain(h: str) -> str:
+    parts = (h or "").lower().rstrip(".").split(".")
+    if len(parts) < 2:
+        return h or ""
+    if len(parts[-1]) == 2 and len(parts) >= 3 and parts[-2] in ("co", "com", "net", "org", "ac", "gov", "sch", "mil", "edu"):
+        return ".".join(parts[-3:])
+    return ".".join(parts[-2:])
+
+
 def in_scope(proof_url, target):
     ph, th = host(proof_url), host(target)
-    return bool(ph and th and (ph == th or ph.endswith("." + th)))
+    if not (ph and th):
+        return False
+    if ph == th or ph.endswith("." + th):
+        return True
+    return _root_domain(ph) == _root_domain(th)
 
 
 def load_proofs(directory=PROOF_DIR):
@@ -74,6 +87,11 @@ def matching_proof(claim, target, proofs=None):
         r"(?:https?://)?(?:[a-z0-9-]+\.)+[a-z]{2,}",
         claim_text.lower()
     )
+    # normalisasi: tambahkan https:// jika tidak ada scheme, agar host() bisa parse
+    mentioned_hosts = [
+        h if h.startswith(("http://", "https://")) else f"https://{h}"
+        for h in mentioned_hosts
+    ]
     claim_ts = str(claim.get("ts") or "")
     cands = []
     for proof in proofs:
