@@ -168,3 +168,16 @@ def _dari_attack() -> dict:
 _ASLI = dict(KELAS)
 for _k, _v in _dari_attack().items():
     KELAS.setdefault(_k, _v)
+
+# --- runtime patch: lengkapi KELAS dari PRIOR (PATCH R) ---
+try:
+    from darkcode.ml.prior import PRIOR as _PRIOR_HILANG
+    _semua_prior = set()
+    for _c, _d in _PRIOR_HILANG.items():
+        _semua_prior.update(_d.keys())
+    for _t in _semua_prior:
+        if _t not in KELAS:
+            KELAS[_t] = {"xp": _t, "verify": None, "phase": "probe",
+                         "tech": ("unknown",)}
+except Exception:
+    pass

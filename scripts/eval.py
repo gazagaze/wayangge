@@ -35,7 +35,7 @@ def ndcg(order, exp, k=5):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("-n", type=int, default=40); ap.add_argument("--seed", type=int, default=0)
-    ap.add_argument("--dir", default="evalset/dev"); ap.add_argument("--mode", choices=["bandit", "prior", "ranker", "linucb"], default="bandit")
+    ap.add_argument("--dir", default="evalset/dev"); ap.add_argument("--mode", choices=["bandit", "prior", "ranker", "ranker_murni", "linucb"], default="bandit")
     ap.add_argument("--record", action="store_true"); ap.add_argument("--save", action="store_true")
     a = ap.parse_args()
     if a.save:
@@ -50,6 +50,26 @@ def main():
             if a.mode == "ranker":
                 from darkcode.tools.mlbridge import urutan_teknik
                 top = urutan_teknik(_tech(e), 5, ctx=ctx)
+            elif a.mode == "ranker_murni":
+                from darkcode.ml import ranker
+                from darkcode.agent.kelas import KELAS, URUT_FASE
+                from darkcode.ml.features import bucket as fbucket
+                band = core.rank_prior(_tech(e), max(5 * 4, 5), ctx=ctx)
+                b = fbucket(_tech(e), ctx)
+                pasangan = []
+                for t in band:
+                    v = KELAS.get(t)
+                    if v is None:
+                        pasangan.append((t, {"af_tech": 0.0, "fase_dini": 0.0, "punya_verify": 0.0, "jarak_kelas": 0.0, "biaya": 0.0}))
+                        continue
+                    b_kelas = fbucket(" ".join(v.get("tech") or ()), ctx)
+                    pasangan.append((t, {
+                        "af_tech": 1.0 if b and b in (v.get("tech") or ()) else 0.0,
+                        "fase_dini": 1.0 / (1 + URUT_FASE.get(v["phase"], 9)),
+                        "punya_verify": 1.0 if v.get("verify") else 0.0,
+                        "jarak_kelas": 1.0 if b == b_kelas else 0.0,
+                        "biaya": 0.0}))
+                top = ranker.urut(pasangan)[:5]
             elif a.mode == "linucb":
                 from darkcode.ml.policy import rank_linucb
                 rows = core._rows_for(_tech(e), ctx) if hasattr(core, "_rows_for") else {}

@@ -111,7 +111,7 @@ prior_score = None
 try:
     import subprocess, sys as _sys
     _r = subprocess.run([_sys.executable, str(pathlib.Path(__file__).with_name("eval.py")),
-                         "--mode", "ranker", "-n", "3"],
+                         "--mode", "ranker_murni", "-n", "3"],
                         capture_output=True, text=True, timeout=120)
     for _line in _r.stdout.splitlines():
         if _line.startswith("SKOR="):
