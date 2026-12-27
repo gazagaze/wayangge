@@ -6,11 +6,12 @@ import pathlib
 import re
 import sys
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 from scripts.proof_guard import load_proofs, validate_claim
 
 D = pathlib.Path(sys.argv[1])
 M = json.loads((D/"meta.json").read_text()) if (D/"meta.json").exists() else {}
-C = json.loads((D/"claims.json").read_text()) if D/"claims.json".exists() else []
+C = json.loads((D/"claims.json").read_text()) if (D/"claims.json").exists() else []
 LOG = (D/"chain.log").read_text() if (D/"chain.log").exists() else ""
 
 

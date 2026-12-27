@@ -38,9 +38,22 @@ async def run_command(command: str, cwd: str = ".", timeout: int = 30, target: s
     if not isinstance(cwd, str) or "\0" in cwd:
         return "ERROR: cwd tidak valid"
 
+    bawaan = cwd == "."
+    if bawaan:
+        from darkcode.agent import target as _T  # WY_OUT bawaan
+        _t = _T.current()
+        if _t:
+            cwd = str(Path.home() / ".wayangge" / "out" / _T.bersih(_t))
     try:
-        workdir = ctx.resolve(cwd)
-        workdir.relative_to(ctx.root.resolve())
+        _p = Path(cwd).expanduser()
+        if bawaan or _p.is_absolute():
+            workdir = _p.resolve()
+        else:
+            workdir = ctx.resolve(cwd)
+        if bawaan:
+            workdir.mkdir(parents=True, exist_ok=True)
+        else:
+            workdir.relative_to(ctx.root.resolve())
     except (ValueError, OSError):
         return "ERROR: cwd berada di luar direktori proyek"
     except Exception as e:

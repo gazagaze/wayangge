@@ -152,11 +152,19 @@ class Agent:
     async def run(self, task: str) -> str:
         self.ctx.tech = self.ctx.tech or infer_tech(task)
         from darkcode.agent.bypass import extract_target
+        _prev = os.environ.get("WY_TARGET")
         os.environ["WY_TARGET"] = str(getattr(self.cfg, "target", "")
                                     or extract_target(task) or task)
-        self.history.append(Message("user", task))
-        return await run_turn(
-            self.provider, self.cfg, self.history, self._build_system, self.ui.emit, self.ctx)
+        try:
+            self.history.append(Message("user", task))
+            return await run_turn(
+                self.provider, self.cfg, self.history, self._build_system,
+                self.ui.emit, self.ctx)
+        finally:
+            if _prev is None:
+                os.environ.pop("WY_TARGET", None)
+            else:
+                os.environ["WY_TARGET"] = _prev
 
     async def close(self) -> None:
         try:

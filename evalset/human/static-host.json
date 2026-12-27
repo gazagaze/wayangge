@@ -1,0 +1,12 @@
+{
+ "target": "https://static.contoh.tld",
+ "tech": "nginx static",
+ "expect": [
+  "sourcemap",
+  "listing",
+  "git"
+ ],
+ "ctx": {
+  "waf": false
+ }
+}

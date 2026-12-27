@@ -115,7 +115,7 @@ print(m.group(1) if m else 0)
 PY
 )
   Y=$(eval_yield "$tek" "$OUT" "$Y")
-  printf 'VERIFY %s %s\n  -> %s\n' "$tek" "$ARG" "$([ "${Y:-0}" -gt 0 ] && echo TERVERIF || echo GAGAL)" >> "${WY_T:-/tmp/wy}/chain.log"
+  printf 'VERIFY %s %s\n  -> %s\n' "$tek" "$ARG" "$(if [ "${Y:-0}" -gt 0 ]; then echo TERVERIF; else echo GAGAL; fi)" >> "${WY_T:-/tmp/wy}/chain.log"
   case "$OUT" in
     *" 502"*|*" 503"*|*" 000"*|*"Bad Gateway"*) DEAD=$((DEAD+1)) ;;
     *) DEAD=0 ;;
@@ -131,7 +131,10 @@ PY
     HITS=$((HITS+1)); HIT_FILE="$L/hit-$tek-$(date +%H%M%S).json"; printf '%s\n' "$OUT" > "$HIT_FILE"
     case "$tek" in
       takeover|blob) ;;
-      *) V=0; for i in 1 2; do timeout 60 wy verify "$tek" "$ARG" >>"$LOG" 2>&1 && { V=1; break; }; done
+      *) V=0; RC=1
+         for i in 1 2; do timeout 60 wy verify "$tek" "$ARG" >>"$LOG" 2>&1; RC=$?
+           [ "$RC" = 0 ] && { V=1; break; }; done
+         [ "$RC" = 2 ] && [ "$V" = 0 ] && V=2
          if [ "$V" = 1 ]; then
            if PR=$(python3 scripts/proof.py "$tek" "$ARG" "$HIT_FILE" 2>&1); then
              say "   bukti tersimpan, status UNASSESSED: $PR"

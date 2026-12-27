@@ -1,0 +1,12 @@
+{
+ "target": "https://api.contoh.tld/v1/users?id=1",
+ "tech": "php laravel",
+ "expect": [
+  "sqli",
+  "idor",
+  "massassign"
+ ],
+ "ctx": {
+  "param_kind": "numeric"
+ }
+}

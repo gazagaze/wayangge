@@ -61,6 +61,8 @@ AUX = {
 }
 ALIAS = {"sh": "run_command", "shell": "run_command", "python_exec": "run_command",
          "xssinject": "xss"}
+from darkcode.ml.enhance import resolve as _rs  # noqa: E402
+ALIAS.update({k: v for k, v in _rs.ALIAS.items() if k not in ALIAS})
 
 
 def normalize_tool(t: str) -> str:
@@ -79,8 +81,9 @@ def _discover() -> list[str]:
 TOOLS = _discover()
 if "massassign" not in TOOLS:
     TOOLS = list(TOOLS) + ["massassign"]
-TECHNIQUES = [t for t in TOOLS if t not in AUX
-              and (not XPD.is_dir() or (XPD / f"{t}.sh").is_file())]
+AUX |= {"gau", "arjun_params", "swagger", "xp_run"}
+TECHNIQUES = sorted({normalize_tool(t) for t in TOOLS if t not in AUX
+                     and (not XPD.is_dir() or (XPD / f"{t}.sh").is_file())})
 
 
 TIER_MASS = 30.0
@@ -225,13 +228,34 @@ def record(tool: str, tech: str, exit_code: int, yield_: int, target: str = "",
     kind = "aux" if tool in AUX else "tech"
     bk = bucket(tech, ctx)
     reward = reward_mod.reward(exit_code, yield_, verified, duplicate, state_changed, rank=rank)
+    if rank > 0:
+        reward = min(1.0, reward * (1.0 / math.log2(2 + rank)) * 1.8)
     ts = time.strftime("%FT%T")
     now = time.time()
+    _ctx = dict(ctx or {})
+    _trap = bool(_ctx.pop("trap_suspected", False))
+    _bug = bool(_ctx.pop("bug_suspected", False))
     rec = {"ts": ts, "tool": tool, "kind": kind, "tech": tech, "bucket": bk,
-           "exit": exit_code, "yield": yield_, "target": target, "ctx": ctx or {},
+           "exit": exit_code, "yield": yield_, "target": target, "ctx": _ctx,
            "verified": verified, "duplicate": bool(duplicate),
            "state_changed": bool(state_changed), "rank": rank,
+           "trap": _trap, "bug": _bug,
            "win": 1 if reward >= 0.5 else 0, "reward": reward}
+    # trap/bug menurunkan reward efektif untuk pembelajaran
+    if _trap or _bug:
+        rec["reward"] = min(rec["reward"], 0.0) if _trap else rec["reward"] * 0.5
+        rec["win"] = 0
+    if _trap and _ctx.get("trap_reason"):
+        rec["trap_reason"] = _ctx.get("trap_reason")
+    # blocking: hanya 403 (forbidden) / 429 (rate limit) / waf → reward turun
+    _rc = _ctx.get("resp_code")
+    _waf = bool(_ctx.get("waf"))
+    _blocked = (_rc in (403, 429)) or _waf
+    if _blocked:
+        rec["blocked"] = True
+        rec["block_reason"] = "waf" if _waf else f"http_{_rc}"
+        rec["reward"] = 0.0
+        rec["win"] = 0
     if kind != "tech":
         return rec
 
@@ -239,6 +263,30 @@ def record(tool: str, tech: str, exit_code: int, yield_: int, target: str = "",
     if not eid or len(eid) > 200:
         raise ValueError("event_id tidak valid")
     rec["event_id"] = eid
+
+    # --- online learning: update LinUCB tiap record ---
+    try:
+        import json as _json, pathlib as _pl
+        from darkcode.ml.linucb import LinUCB, build_features
+        _AP = _pl.Path.home()/".wayangge"/"linucb_arms.json"
+        _MP = _pl.Path.home()/".wayangge"/"linucb.npz"
+        if _AP.exists():
+            _ARMS = _json.loads(_AP.read_text())
+            if tool in _ARMS:
+                try:
+                    _m = LinUCB.load(_MP, n_arms=len(_ARMS), alpha=0.5)
+                except Exception:
+                    _m = LinUCB(n_arms=len(_ARMS), alpha=0.5)
+                _xctx = dict(ctx or {})
+                _rc = _xctx.get("resp_code")
+                if (_rc in (403, 429)) or _xctx.get("waf"):
+                    _xctx["blocked"] = True
+                _x = build_features(tech or "", _xctx)
+                _m.update(_ARMS.index(tool), _x, float(rec.get("reward", reward)))
+                _m.save(_MP)
+    except Exception:
+        pass
+    # --- end online learning ---
 
     with write_lock():
         _init_db_locked()
@@ -349,7 +397,7 @@ def rank(tech: str, n: int = 5, ctx: dict | None = None,
         have = c.execute("SELECT 1 FROM arm WHERE bucket=? LIMIT 1", (bk,)).fetchone()
     finally:
         c.close()
-    rows = _tracked(rows)
+    rows = {t: v for t, v in _tracked(rows).items() if t in TECHNIQUES or v[2] >= 3}
     total_n = sum(v[2] for v in rows.values())
     pref = set() if have else set().union(*(src for src, _, _ in _priors(cb, bk, ctx)))
     return policy.rank(rows, n, rng, total_n, pref)

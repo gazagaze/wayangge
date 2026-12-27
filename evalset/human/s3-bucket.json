@@ -1,0 +1,11 @@
+{
+ "target": "https://cdn.contoh.tld",
+ "tech": "aws s3 storage",
+ "expect": [
+  "blob",
+  "listing"
+ ],
+ "ctx": {
+  "waf": false
+ }
+}

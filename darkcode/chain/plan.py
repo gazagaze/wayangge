@@ -7,6 +7,43 @@ from darkcode.chain.catalog import KATALOG, Tek
 
 BUKTI_MINIM = 5
 
+_MODEL = None
+def _muat_model():
+    global _MODEL
+    if _MODEL is not None:
+        return _MODEL
+    try:
+        import json, pathlib
+        pp = pathlib.Path.home()/".wayangge"/"kb"/"plan_weights.json"
+        _MODEL = json.loads(pp.read_text())
+    except Exception:
+        _MODEL = None
+    return _MODEL
+
+
+def _skor_model(t, n_norm=0.0):
+    """Skor heuristik + hit_rate dari outcomes. None jika tidak ada hit_rate."""
+    m = _muat_model()
+    if not m:
+        return None
+    hr = m.get("hit_rate", {})
+    if t.nama not in hr:
+        return None
+    _dibuka = 0
+    try:
+        from darkcode.chain.catalog import KATALOG as _KAT
+        for _o in _KAT:
+            if _o.nama == t.nama: continue
+            if t.hasil and any(h in _o.butuh for h in t.hasil):
+                _dibuka += 1
+    except Exception:
+        pass
+    # heuristik + hit_rate (skala 0-10, tanpa normalisasi)
+    _hr = float(hr.get(t.nama, 0.0))
+    return (t.dampak * 2.0 - t.biaya * 0.5
+            + min(_dibuka, 5) * 0.6
+            + _hr * 3.0)
+
 
 @dataclass
 class Simpul:
@@ -33,10 +70,15 @@ def susun(punya: set[str], whitebox: bool = False,
         if not _tersedia(t.butuh, punya):
             continue
         dibuka = [o.nama for o in KATALOG if t.hasil and any(h in o.butuh for h in t.hasil)]
-        skor = t.dampak * 2.0 - t.biaya * 0.5 + min(len(dibuka), 5) * 0.6
-        if not t.butuh:
-            skor += 1.0
-        alasan = "prasyarat siap"
+        skor_m = _skor_model(t, n_norm=0.0)
+        if skor_m is not None:
+            skor = skor_m
+            alasan = "model"
+        else:
+            skor = t.dampak * 2.0 - t.biaya * 0.5 + min(len(dibuka), 5) * 0.6
+            if not t.butuh:
+                skor += 1.0
+            alasan = "heuristik"
         if dibuka:
             alasan += f"; membuka {len(dibuka)} teknik"
         kandidat.append(Simpul(t, round(skor, 2), alasan, dibuka))

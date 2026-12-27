@@ -1,0 +1,12 @@
+{
+ "target": "https://www.contoh.tld/index.php?page=home",
+ "tech": "nginx php",
+ "expect": [
+  "lfi",
+  "sqli",
+  "ssti"
+ ],
+ "ctx": {
+  "param_kind": "alpha"
+ }
+}

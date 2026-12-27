@@ -1,0 +1,12 @@
+{
+ "target": "https://admin.contoh.tld",
+ "tech": "php laravel",
+ "expect": [
+  "debug",
+  "env",
+  "secret"
+ ],
+ "ctx": {
+  "waf": false
+ }
+}

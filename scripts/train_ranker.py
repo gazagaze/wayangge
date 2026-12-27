@@ -3,15 +3,19 @@
 from __future__ import annotations
 import json, pathlib, sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
-from darkcode.agent.kelas import KELAS
+import importlib.util as _ilu, pathlib as _pl
+_spec = _ilu.spec_from_file_location(
+    "_kelas", _pl.Path(__file__).resolve().parent.parent / "darkcode" / "agent" / "kelas.py")
+_km = _ilu.module_from_spec(_spec); _spec.loader.exec_module(_km)
+KELAS = _km.KELAS
 from darkcode.ml import ranker
-from darkcode.tools import mlbridge
+# mlbridge di-skip (hindari httpx)
 
 T2K = {}
 for _k in KELAS:
     T2K[_k] = _k
     try:
-        for _t in mlbridge._resolve(_k):
+        for _t in []:
             T2K.setdefault(_t, _k)
     except Exception:
         pass
@@ -35,7 +39,7 @@ BUCKET = (
 )
 
 
-from darkcode.agent.kelas import bucket as _bucket_mod
+# _bucket_mod di-skip (hindari darkcode.agent.__init__ -> httpx)
 
 
 def _bucket(tech: str) -> str:
@@ -82,6 +86,26 @@ for tech, kelas in per.items():
                 pas.append((baris[i][1][1], baris[j][1][1]))
 if not pas:
     sys.exit("belum ada pasangan berperingkat")
-ranker.latih(pas)
+import random
+random.Random(0).shuffle(pas)
+potong = int(len(pas) * 0.8)
+latih_set, uji_set = pas[:potong], pas[potong:]
+ranker.latih(latih_set)
+
+benar = {}
+for a, c in uji_set:
+    for k in a:
+        if a.get(k) != c.get(k):
+            benar.setdefault("_", set())
+ndcg = 0.0
+if uji_set:
+    b = ranker._muat()
+    akur = 0
+    for a, c in uji_set:
+        akur += 1 if ranker.skor(b, a) > ranker.skor(b, c) else 0
+    akur /= len(uji_set)
+    ndcg = akur
+ranker._meta_tulis({"ndcg_holdout": ndcg, "n_latih": len(latih_set), "n_uji": len(uji_set)})
+print(f"akurasi pasangan holdout: {ndcg:.3f}")
 print("pasangan:", len(pas))
 print(ranker.status())

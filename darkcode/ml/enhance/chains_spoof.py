@@ -187,6 +187,8 @@ def chain_for_spoof(name: str, ctx: dict | None = None):
     if paths is None:
         paths = [["header", "xforwarded"], ["header", "hostheader"]]
     paths = [list(p) for p in paths]
+    from darkcode.ml.enhance import resolve
+    paths = resolve.clean(paths)
     ctx = ctx or {}
     if ctx.get("waf"):
         paths = [["waf", "evade"] + p for p in paths] + paths

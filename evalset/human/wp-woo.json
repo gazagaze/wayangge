@@ -1,0 +1,12 @@
+{
+ "target": "https://store.contoh.tld/?s=test",
+ "tech": "wordpress php woo",
+ "expect": [
+  "xss",
+  "sqli",
+  "redirect"
+ ],
+ "ctx": {
+  "waf": true
+ }
+}

@@ -102,7 +102,13 @@ def _ringkas(hasil: list[str], target: str) -> str:
 
     host = urlsplit(target).netloc or target
     waktu = __import__("datetime").datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    try:
+        from darkcode.ml import ranker
+        _ml = ranker.status()
+    except Exception:
+        _ml = "ml: -"
     out = [f"# Laporan — {host}", "", f"- waktu: {waktu}", f"- target: {target}",
+           f"- {_ml}",
            f"- langkah: {len(langkah)}", ""]
     out += ["## Terverifikasi", ""]
     if ver:
@@ -291,15 +297,29 @@ def _detect_ctx(tool: str, out: str, ctx_obj) -> None:
     srv = re.search(r"\bserver:\s*([a-z0-9._/-]+)", low)
     if srv:
         cur["server"] = srv.group(1)[:40]
-    m = re.search(r"\b(200|201|204|30[1278]|401|403|404|500)\b", out or "")
+    m = re.search(r"\b(200|201|204|30[1278]|401|403|404|429|500)\b", out or "")
     if m:
         cur["resp"] = m.group(1)[0] + "xx"
+        cur["resp_code"] = int(m.group(1))
     ctx_obj.ctx = cur
     if not getattr(ctx_obj, "tech", ""):
         for nama, kata in _TECH_KATA:
             if any(k in low for k in kata):
                 ctx_obj.tech = nama
                 break
+
+
+def _detect_resp_code(tool: str, out: str, ctx_obj) -> None:
+    """Isi ctx_obj.ctx['resp_code'] dari output tool apa pun (bukan hanya recon)."""
+    if ctx_obj is None:
+        return
+    cur = dict(getattr(ctx_obj, "ctx", {}) or {})
+    m = re.search(r"\b(200|201|204|30[1278]|400|401|403|404|405|429|500|502|503)\b", out or "")
+    if m:
+        code = int(m.group(1))
+        cur["resp_code"] = code
+        cur["resp"] = str(code)[0] + "xx"
+    ctx_obj.ctx = cur
 
 
 _NORM_RE = re.compile(r"[A-Za-z0-9+/=_-]{16,}|[0-9a-f]{8,}")
@@ -333,6 +353,10 @@ def _invoke(call: ToolCall, emit: Emitter, duplicate: bool = False) -> Awaitable
         except Exception:
             pass
         try:
+            _detect_resp_code(call.name, out, CTX.get())
+        except Exception:
+            pass
+        try:
             from darkcode.ml import core as ml_core
             from darkcode.ml import evidence as ml_ev
             exit_code = 0 if not out.startswith("ERROR") else 1
@@ -346,6 +370,18 @@ def _invoke(call: ToolCall, emit: Emitter, duplicate: bool = False) -> Awaitable
             yield_, verified = ml_ev.classify(call.name, out, exit_code)
             if call.name in ml_core.AUX:
                 yield_ = 0
+            # --- deteksi trap (respons palsu) & bug (exception tool) ---
+            try:
+                from darkcode.ml.trap import looks_like_trap
+                _is_trap, _trap_reason = looks_like_trap(resp_text=str(out))
+                if _is_trap:
+                    ctx_d["trap_suspected"] = True
+                    ctx_d["trap_reason"] = _trap_reason
+            except Exception:
+                pass
+            if exit_code != 0 and "ERROR:" in str(out):
+                ctx_d["bug_suspected"] = True
+            # --- end trap/bug ---
             ml_core.record(call.name, tech, exit_code, yield_, target=str(tgt), rank=_n,
                            ctx=ctx_d, verified=verified, duplicate=duplicate)
             if verified and str(tgt):

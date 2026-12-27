@@ -1,0 +1,12 @@
+{
+ "target": "https://auth.contoh.tld/api/me",
+ "tech": "jwt node",
+ "expect": [
+  "jwtattack",
+  "alg_none",
+  "idor"
+ ],
+ "ctx": {
+  "auth": true
+ }
+}

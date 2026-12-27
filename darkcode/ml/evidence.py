@@ -19,6 +19,12 @@ _E = [re.compile(p, re.IGNORECASE) for p in ERR]
 
 def _classify_raw(tool: str, out: str, exit_code: int = 0) -> tuple[int, bool | None]:
     s = out or ""
+    try:
+        from darkcode.ml.trap import looks_like_trap
+        if looks_like_trap(s, None, 200 if exit_code == 0 else None)[0]:
+            return 0, None
+    except Exception:
+        pass
     if exit_code == 124 or any(p.search(s[:200]) for p in _E):
         return 0, None
     if any(p.search(s) for p in _N) and len(s) < 400:

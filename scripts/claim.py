@@ -4,7 +4,7 @@ import json
 import pathlib
 import sys
 
-F = pathlib.Path("/tmp/wy/claims.json")
+F = pathlib.Path.home() / ".wayangge" / "claims.json"
 d = json.loads(F.read_text()) if F.exists() else []
 F.parent.mkdir(parents=True, exist_ok=True)
 c = sys.argv[1] if len(sys.argv) > 1 else "list"
@@ -29,6 +29,11 @@ elif c == "verdict":
         raise SystemExit("verdict harus TERVERIF, DUGUS, atau GAGAL")
 
     bukti = sys.argv[4] if len(sys.argv) > 4 else ""
+    cur = d[i-1].get("verdict")
+    if cur == verdict:
+        raise SystemExit(f"claim#{i} sudah {verdict}")
+    if cur == "TERVERIF" and verdict != "TERVERIF" and "--force" not in sys.argv:
+        raise SystemExit(f"transisi mundur {cur} -> {verdict}, pakai --force")
 
     if verdict == "TERVERIF":
         try:

@@ -19,16 +19,28 @@ COARSE = [
     (("s3", "blob", "bucket", "storage", "minio"), "storage"),
     (("graphql", "gql"), "graphql"),
     (("jsonrpc", "web3", "evm", "geth", "erigon", "reth", "solana", "rpc", "chain"), "chain"),
+    (("api", "rest", "json"), "api"),
 ]
 
 def tokens(tech: str) -> list[str]:
     return sorted({t for t in re.split(r"[^a-z0-9]+", (tech or "").lower()) if len(t) > 2})
 
 def coarse(tech: str, ctx: dict | None = None) -> str:
+    ctx = ctx or {}
+    _t = str(ctx.get("tech") or "").lower()
+    _u = str(ctx.get("url") or "").lower()
+    _r = str(ctx.get("resp") or "").lower()
+    if ctx.get("api") or _t in ("api", "graphql", "jsonrpc") or "json" in _r \
+       or "/api" in _u or "/v1" in _u or "/v2" in _u or "graphql" in _u:
+        return "api"
     t = (tech or "").lower()
+    best = None
     for names, bk in COARSE:
-        if any(x in t for x in names):
-            return bk
+        for x in names:
+            if x in t and (best is None or len(x) > best[0]):
+                best = (len(x), bk)
+    if best is not None:
+        return best[1]
     if t in ("wafed", "paramnum", "unknown"):
         return t
     ctx = ctx or {}
@@ -41,6 +53,12 @@ def coarse(tech: str, ctx: dict | None = None) -> str:
         return "wafed"
     if ctx.get("param_kind") == "numeric":
         return "paramnum"
+    _t = str(ctx.get("tech") or "").lower()
+    _u = str(ctx.get("url") or "").lower()
+    _r = str(ctx.get("resp") or "").lower()
+    if ctx.get("api") or _t in ("api", "graphql", "jsonrpc", "spa") or "json" in _r \
+       or "/api" in _u or "/v1" in _u or "/v2" in _u or "graphql" in _u:
+        return "api"
     return "unknown"
 
 def bucket(tech: str, ctx: dict | None = None) -> str:

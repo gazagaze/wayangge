@@ -1,0 +1,12 @@
+{
+ "target": "https://intra.contoh.tld/Default.aspx?id=1",
+ "tech": "iis aspnet",
+ "expect": [
+  "sqli",
+  "lfi",
+  "xxe"
+ ],
+ "ctx": {
+  "param_kind": "numeric"
+ }
+}

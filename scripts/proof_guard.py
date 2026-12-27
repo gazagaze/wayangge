@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Shared fail-closed proof linkage checks. No network access."""
+import datetime
 import json
 import pathlib
 import re
@@ -7,6 +8,19 @@ from urllib.parse import urlparse
 
 PROOF_DIR = pathlib.Path("/tmp/wy/proof")
 CLAIMS_FILE = pathlib.Path("/tmp/wy/claims.json")
+
+
+def _parse_ts(value):
+    try:
+        return datetime.datetime.fromisoformat(
+            str(value).replace("Z", "+00:00")).timestamp()
+    except (ValueError, TypeError):
+        return None
+
+
+def _older_than(ts, ref, toleransi=1800):
+    a, b = _parse_ts(ts), _parse_ts(ref)
+    return a is not None and b is not None and a < b - toleransi
 
 
 def technique(claim):
@@ -60,6 +74,8 @@ def matching_proof(claim, target, proofs=None):
         r"(?:https?://)?(?:[a-z0-9-]+\.)+[a-z]{2,}",
         claim_text.lower()
     )
+    claim_ts = str(claim.get("ts") or "")
+    cands = []
     for proof in proofs:
         if str(proof.get("tek") or "").strip().lower() != tek:
             continue
@@ -70,8 +86,18 @@ def matching_proof(claim, target, proofs=None):
             host(url) == host(item) for item in mentioned_hosts
         ):
             continue
-        return proof
-    return None
+        ts = str(proof.get("ts") or "")
+        if claim_ts and ts and _older_than(ts, claim_ts):
+            continue
+        if proof.get("verification_status") != "verified":
+            continue
+        if int(proof.get("confirmations") or 0) < 2:
+            continue
+        cands.append((ts, proof))
+    if not cands:
+        return None
+    cands.sort(key=lambda kv: kv[0], reverse=True)
+    return cands[0][1]
 
 
 def validate_claim(claim, target, proofs=None):

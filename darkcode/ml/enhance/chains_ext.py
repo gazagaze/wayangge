@@ -78,6 +78,8 @@ def chain_for(vuln: str, ctx: dict | None = None):
     if paths is None:
         paths = _fb.DEFAULT_CHAINS.get(vuln, [["param", vuln], [vuln]])
     paths = [list(p) for p in paths]
+    from darkcode.ml.enhance import resolve
+    paths = resolve.clean(paths)
     ctx = ctx or {}
     if ctx.get("waf"):
         paths = [["waf", "evade"] + p for p in paths] + paths

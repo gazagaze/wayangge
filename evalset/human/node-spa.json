@@ -1,0 +1,12 @@
+{
+ "target": "https://app.contoh.tld",
+ "tech": "node react spa",
+ "expect": [
+  "xss",
+  "cors",
+  "sourcemap"
+ ],
+ "ctx": {
+  "waf": false
+ }
+}

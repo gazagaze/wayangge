@@ -1,0 +1,12 @@
+{
+ "target": "https://jira.contoh.tld",
+ "tech": "atlassian jira java",
+ "expect": [
+  "env",
+  "cors",
+  "actuator"
+ ],
+ "ctx": {
+  "waf": false
+ }
+}

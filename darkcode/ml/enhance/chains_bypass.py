@@ -54,6 +54,8 @@ def chain_for_bypass(name: str, ctx: dict | None = None):
     if paths is None:
         paths = [["evade", "encode"], ["method", "header"], ["pathmut"]]
     paths = [list(p) for p in paths]
+    from darkcode.ml.enhance import resolve
+    paths = resolve.clean(paths)
     ctx = ctx or {}
     if ctx.get("waf"):
         paths = [["waf", "evade"] + p for p in paths] + paths

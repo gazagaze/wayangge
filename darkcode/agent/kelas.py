@@ -142,3 +142,29 @@ def dari_teks(teks: str) -> list[str]:
         if kelas in KELAS and any(k in t for k in kata):
             hasil.append(kelas)
     return hasil
+
+
+# --- adaptor: sumber kanonik adalah hunt/attack.py -------------------------
+def _dari_attack() -> dict:
+    """Nama kelas nyata diambil dari SEV (dipakai hunt/attack), lalu dilengkapi resolve."""
+    try:
+        from darkcode.hunt.attack import SEV
+    except Exception:
+        return {}
+    hasil = {}
+    for nama in SEV:
+        hasil[nama] = {"xp": nama, "verify": None, "phase": "inject", "tech": ("unknown",)}
+    try:
+        from darkcode.ml.enhance.resolve import resolve as _res
+        for nama in list(hasil):
+            r = _res(nama)
+            if r:
+                hasil[nama]["xp"] = r
+    except Exception:
+        pass
+    return hasil
+
+
+_ASLI = dict(KELAS)
+for _k, _v in _dari_attack().items():
+    KELAS.setdefault(_k, _v)

@@ -1,0 +1,12 @@
+{
+ "target": "https://portal.contoh.tld",
+ "tech": "drupal cms php",
+ "expect": [
+  "xss",
+  "sqli",
+  "backup"
+ ],
+ "ctx": {
+  "waf": false
+ }
+}

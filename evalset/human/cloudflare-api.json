@@ -1,0 +1,12 @@
+{
+ "target": "https://api2.contoh.tld/v2/items?q=x",
+ "tech": "php api cloudflare",
+ "expect": [
+  "sqli",
+  "cors",
+  "hostheader"
+ ],
+ "ctx": {
+  "waf": true
+ }
+}

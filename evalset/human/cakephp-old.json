@@ -1,0 +1,12 @@
+{
+ "target": "https://app2.contoh.tld",
+ "tech": "php cakephp",
+ "expect": [
+  "debug",
+  "env",
+  "backup"
+ ],
+ "ctx": {
+  "waf": false
+ }
+}

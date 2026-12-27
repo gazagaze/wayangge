@@ -193,10 +193,34 @@ def next_step(target: str, ctx: dict | None = None, sudah=(), ml_order=()) -> tu
               if k in ("waf", "swagger", "api", "graphql", "param", "fuzz", "method")
               and k not in _dini]
     _sisa = [k for k in _kelas if k not in _dini]
+    _rantai: list[str] = []
+    try:
+        from darkcode.chain.plan import susun as _susun
+        _punya = set(done)
+        if ctx.get("tech"):
+            _punya |= {t for t in str(ctx.get("tech")).split() if t}
+        _punya |= {"fingerprint", "live", "host", "url"}
+        for _s in _susun(_punya, bool(ctx.get("whitebox")), set(done)):
+            _t = getattr(_s, "tek", None)
+            _alat = (getattr(_t, "alat", ()) or ()) if _t else ()
+            for _nm in (_alat or ((getattr(_t, "nama", ""),) if _t else ())):
+                if _nm and _nm not in done and _nm not in _rantai:
+                    _rantai.append(_nm)
+    except Exception:
+        pass
     _minta = [k for k in dari_teks(str(ctx.get("task") or "")) if k not in done]
     _awal = list(ROOT) + (list(WAF) if ctx.get("waf") else []) + list(CRAWL)
     _kepala = ["xp:" + k for k in _minta] + _awal + [t for t in (ml_order or ()) if t not in done]
+    try:
+        from darkcode.ml.calib import p as _calp
+        _k = lambda x: (_calp(x.split(":")[-1]) or 0.0)  # noqa: E731
+        _rantai.sort(key=_k, reverse=True)
+        _dini.sort(key=_k, reverse=True)
+        _sisa.sort(key=_k, reverse=True)
+    except Exception:
+        pass
     order = (_kepala
+             + _rantai
              + ["xp:" + k for k in _dini]
              + [t for t in order if t not in set(_kepala)]
              + ["xp:" + k for k in _sisa])

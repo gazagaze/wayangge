@@ -28,4 +28,28 @@ elif c == "qa":
     for line in f.read_text().splitlines() if f.exists() else []:
         r = json.loads(line)
         if sys.argv[2].lower() in r["q"].lower(): print(r["q"], "->", r["want"])
-else: print("record|rank|index|retrieve|bucket|migrate|show|qa")
+elif c not in ("status", "train"):
+    print("record|rank|index|retrieve|bucket|migrate|show|qa|status|train")
+
+
+def _status() -> None:
+    import json
+    from darkcode.ml import drift, ranker
+    from darkcode.ml import calib as cal
+    d = {"ranker": ranker.status(), "layak": ranker.layak(),
+         "drift": drift.hitung(), "terkalibrasi": len(cal.bangun())}
+    print(json.dumps(d, indent=1))
+    out = pathlib.Path.home() / ".wayangge" / "kb" / "ml-status.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(d))
+
+
+def _train() -> None:
+    import runpy
+    runpy.run_path(str(pathlib.Path(__file__).with_name("train_ranker.py")), run_name="__main__")
+
+
+SUB = {"status": _status, "train": _train}
+
+if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] in SUB:
+    SUB[sys.argv[1]]()

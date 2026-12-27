@@ -1,0 +1,11 @@
+{
+ "target": "https://shop.contoh.tld",
+ "tech": "wordpress php waf",
+ "expect": [
+  "xss",
+  "cors"
+ ],
+ "ctx": {
+  "waf": true
+ }
+}

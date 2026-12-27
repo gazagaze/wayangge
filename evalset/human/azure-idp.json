@@ -1,0 +1,12 @@
+{
+ "target": "https://login.contoh.tld",
+ "tech": "azure oauth saml",
+ "expect": [
+  "saml",
+  "oauth",
+  "redirect"
+ ],
+ "ctx": {
+  "waf": false
+ }
+}

@@ -54,12 +54,25 @@ def _tokens(q: str) -> list[str]:
     return [t for t in TOKEN_SPLIT.split((q or "").lower()) if t]
 
 
+_ALIAS_CARI = {
+    "http_fingerprint": ("header_audit", "httpx_probe"),
+    "httpx": ("httpx_probe",), "katana": ("katana_crawl",),
+    "hakrawler": ("katana_crawl", "gau_urls"), "arjun": ("arjun_params",),
+    "x8": ("arjun_params",), "dirsearch": ("dir_bruteforce", "ffuf_dir"),
+    "ffuf": ("ffuf_dir", "dir_bruteforce"), "sqlmap": ("sqlmap_scan",),
+    "dalfox": ("dalfox_xss",), "xsstrike": ("xsstrike_scan",),
+    "nuclei": ("nuclei_scan",), "commix": ("commix_scan",),
+    "subfinder": ("subfinder_enum",), "graphql_cop": ("nuclei_scan", "arjun_params"),
+}
+
+
 @tool("tool_search", "Cari tool berdasarkan kata kunci (nama, deskripsi, kategori).",
       {"type": "object", "properties": {
           "query": {"type": "string"}, "limit": {"type": "integer"}},
        "required": ["query"]}, category="meta")
 async def tool_search(query: str, limit: int = 12) -> str:
     toks = _tokens(query)
+    toks += [x for x in _ALIAS_CARI.get(query.strip().lower(), ()) if x not in toks]
     scored = []
     for spec in REGISTRY.values():
         hay = f"{spec.name} {spec.description} {spec.category}".lower()

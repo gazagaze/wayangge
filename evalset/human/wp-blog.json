@@ -1,0 +1,12 @@
+{
+ "target": "https://blog.contoh.tld",
+ "tech": "wordpress php",
+ "expect": [
+  "xss",
+  "lfi",
+  "backup"
+ ],
+ "ctx": {
+  "waf": false
+ }
+}

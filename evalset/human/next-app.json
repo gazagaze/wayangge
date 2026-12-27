@@ -1,0 +1,12 @@
+{
+ "target": "https://next.contoh.tld",
+ "tech": "next.js react",
+ "expect": [
+  "sourcemap",
+  "env",
+  "cors"
+ ],
+ "ctx": {
+  "waf": false
+ }
+}

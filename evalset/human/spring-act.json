@@ -1,0 +1,12 @@
+{
+ "target": "https://srv.contoh.tld",
+ "tech": "java spring",
+ "expect": [
+  "actuator",
+  "env",
+  "log4shell"
+ ],
+ "ctx": {
+  "waf": false
+ }
+}

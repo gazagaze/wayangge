@@ -1,0 +1,11 @@
+{
+ "target": "https://gql.contoh.tld/graphql",
+ "tech": "graphql node",
+ "expect": [
+  "graphql",
+  "idor"
+ ],
+ "ctx": {
+  "auth": true
+ }
+}

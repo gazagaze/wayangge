@@ -23,10 +23,12 @@ PRIOR = {
  "paramnum": {"sqli": (4, 1), "nosql": (3, 1), "param": (2, 1), "ssrf": (2, 1), "idor": (2, 1)},
  "api": {"idor": (6, 1), "massassign": (5, 1), "nosql": (4, 1), "graphql": (4, 1),
          "jwtattack": (3, 1), "param": (2, 1)},
- "unknown": {"git": (3, 1), "env": (3, 1), "cors": (2, 1), "fuzz": (2, 1), "param": (2, 1),
-             "swagger": (2, 1), "method": (2, 1), "lfi": (3, 1), "idor": (3, 1),
-             "listing": (2, 1), "backup": (2, 1), "rce": (2, 2), "ssti": (2, 1),
-             "xxe": (2, 1), "smuggle": (1, 2)},
+ "unknown": {"idor": (4, 1), "param": (3, 1), "nosql": (3, 1), "graphql": (3, 1),
+             "massassign": (3, 1), "sqli": (3, 1), "ssrf": (2, 1), "jwtattack": (2, 1),
+             "oauth": (2, 1), "token": (2, 1), "rce": (2, 2), "ssti": (2, 1),
+             "xxe": (2, 1), "smuggle": (1, 2), "git": (2, 1), "env": (2, 1),
+             "cors": (2, 1), "fuzz": (2, 1), "swagger": (2, 1), "method": (2, 1),
+             "lfi": (3, 1), "listing": (2, 1), "backup": (2, 1)},
 }
 
 # --- anchor tambahan, ditambahkan setelah PRIOR utama ---

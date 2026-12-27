@@ -44,7 +44,7 @@ def main():
     if not files: print("kosong:", a.dir, file=sys.stderr); return 1
     agg = []
     for f in files:
-        e = json.loads(f.read_text()); exp = {ALIAS.get(x, x) for x in e["expect"]}; ctx = e.get("ctx") or {}
+        e = json.loads(f.read_text()); exp = {ALIAS.get(x, x) for x in (e.get("expect") or e.get("expected") or [])}; ctx = e.get("ctx") or {}
         h1 = h5 = mr = nd = 0.0
         for i in range(a.n):
             if a.mode == "ranker":

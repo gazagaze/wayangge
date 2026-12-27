@@ -1,0 +1,11 @@
+{
+ "target": "https://legacy.contoh.tld",
+ "tech": "java tomcat",
+ "expect": [
+  "actuator",
+  "deser"
+ ],
+ "ctx": {
+  "waf": false
+ }
+}

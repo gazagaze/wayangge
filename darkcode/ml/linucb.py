@@ -19,7 +19,7 @@ import numpy as np
 TECH_VOCAB = ["wordpress", "drupal", "joomla", "graphql", "jira", "aspnet",
               "nginx", "apache", "cloudflare", "react", "angular", "next",
               "azure", "aws", "s3", "keycloak", "swagger", "laravel", "php"]
-CTX_VOCAB = ["waf", "numeric", "auth"]
+CTX_VOCAB = ["waf", "numeric", "auth", "trap", "bug", "blocked", "trap_sandbox", "trap_error_page", "block_waf", "block_429", "block_403"]
 RESP_VOCAB = ["2xx", "3xx", "4xx", "5xx"]
 COARSE_VOCAB = ["cms", "iis", "idp", "spa", "storage", "graphql", "atlassian",
                 "lamp", "wafed", "paramnum", "unknown"]
@@ -49,6 +49,24 @@ def build_features(tech: str = "", ctx: dict | None = None) -> np.ndarray:
             hit = ctx.get("param_kind") == "numeric"
         elif w == "auth":
             hit = bool(ctx.get("auth"))
+        elif w == "trap":
+            hit = bool(ctx.get("trap_suspected"))
+        elif w == "bug":
+            hit = bool(ctx.get("bug_suspected"))
+        elif w == "blocked":
+            hit = bool(ctx.get("blocked"))
+        elif w == "trap_sandbox":
+            tr = str(ctx.get("trap_reason") or "").lower()
+            hit = "sandbox" in tr or "malware" in tr or "cuckoo" in tr or "qemu" in tr
+        elif w == "trap_error_page":
+            tr = str(ctx.get("trap_reason") or "").lower()
+            hit = "title" in tr or "error" in tr or "not found" in tr or "forbidden" in tr
+        elif w == "block_waf":
+            hit = str(ctx.get("block_reason") or "") == "waf"
+        elif w == "block_429":
+            hit = str(ctx.get("block_reason") or "") == "http_429"
+        elif w == "block_403":
+            hit = str(ctx.get("block_reason") or "") == "http_403"
         if hit:
             x[i] = 1.0
         i += 1

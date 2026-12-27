@@ -14,6 +14,19 @@ case "${1:-help}" in
   scope) cat "$HOME/.wayangge/run/$(cat "$HOME/.wayangge/current" 2>/dev/null)/scope.txt" 2>/dev/null || echo "scope.txt kosong" ;;
   wildcard) shift; d="${1:?domain}"; r=$(openssl rand -hex 6);     a=$(dig +short "$r.$d" A | head -1); [ -n "$a" ] && echo "WILDCARD $r.$d -> $a" || echo "tidak ada wildcard" ;;
   router) grep -A2 'signal:' "$HOME/wayangge/tool-router.yaml" | grep -E 'signal|mode' ;;
+  hack|scan|deep|chat)
+    shift
+    P="${PY:-}"
+    [ -x "$P" ] || P="$HOME/wayangge/.venv/bin/python"
+    [ -x "$P" ] || P=python3
+    if [ -z "${DARKCODE_MODEL:-}" ]; then
+      pf=""
+      [ -n "${WY_PROFILE:-}" ] && pf="$HOME/.wayangge/profiles/$WY_PROFILE.env"
+      [ -f "$pf" ] || pf=$(ls -t "$HOME"/.wayangge/profiles/*.env 2>/dev/null | head -1)
+      if [ -f "$pf" ]; then set -a; . "$pf"; set +a; echo "profil: $(basename "$pf" .env)"; fi
+    fi
+    exec "$P" -m darkcode.cli --yolo "$@" ;;
+  db) shift; exec bash "$S/db.sh" "$@" ;;
   *) sed -n '1,40p' "$R/skills/wy.md" 2>/dev/null || echo "wy begin|xp|verify|ctx|record|rank|close|report|takeover" ;;
   *) exec "${PY:-python3}" -m darkcode.cli "$@" ;;
 esac
