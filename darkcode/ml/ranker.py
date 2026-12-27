@@ -112,9 +112,9 @@ def layak() -> bool:
     # cek skor eval vs prior — kalau ranker lebih buruk, jangan aktif
     ev = m.get("eval_score")
     pr = m.get("prior_score")
-    if ev is not None and pr is not None:
-        return float(ev) >= float(pr)
-    return True
+    if ev is None or pr is None:
+        return False  # tidak tahu — jangan aktifkan ranker
+    return float(ev) >= float(pr)
 
 
 def status() -> str:
