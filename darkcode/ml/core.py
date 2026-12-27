@@ -551,13 +551,15 @@ def migrate() -> int:
     with write_lock():
         _init_db_locked()
         excluded = set()
-        eval_dir = _HERE.parents[1] / "evalset"
+        eval_dir = _HERE.parents[2] / "evalset"
         if eval_dir.is_dir():
-            for path in (eval_dir / "holdout").rglob("*.json"):
+            for path in eval_dir.rglob("*.json"):
                 try:
                     excluded.add(json.loads(path.read_text()).get("target", ""))
                 except Exception:
                     pass
+        # filter tool test
+        _TEST_TOOLS = {"boom_test", "tulis_test", "fetch_url"}
 
         c = db()
         try:
@@ -582,7 +584,9 @@ def migrate() -> int:
                             seen.add(eid)
 
                         tool = normalize_tool(rec.get("tool", ""))
-                        if not tool or tool in AUX or rec.get("target") in excluded:
+                        if not tool or tool in AUX or not rec.get("target") or rec.get("target") in excluded:
+                            continue
+                        if tool in _TEST_TOOLS:
                             continue
 
                         tech = rec.get("tech", "")

@@ -175,9 +175,31 @@ try:
     _semua_prior = set()
     for _c, _d in _PRIOR_HILANG.items():
         _semua_prior.update(_d.keys())
+    _FITUR_BENAR = {
+        "actuator": {"phase": "leak", "tech": ("java", "api", "unknown")},
+        "ci": {"phase": "leak", "tech": ("cms", "unknown")},
+        "csv": {"phase": "leak", "tech": ("lamp", "unknown")},
+        "hpp": {"phase": "inject", "tech": ("lamp", "wafed", "unknown")},
+        "ldap": {"phase": "inject", "tech": ("unknown",)},
+        "log4shell": {"phase": "exploit", "tech": ("java", "unknown")},
+        "otp": {"phase": "inject", "tech": ("idp", "unknown")},
+        "resetpoison": {"phase": "exploit", "tech": ("idp", "unknown")},
+        "rpc_admin": {"phase": "leak", "tech": ("chain", "unknown")},
+        "rpc_batch": {"phase": "probe", "tech": ("chain", "unknown")},
+        "rpc_cors": {"phase": "probe", "tech": ("chain", "unknown")},
+        "rpc_leak": {"phase": "leak", "tech": ("chain", "unknown")},
+        "rpc_methods": {"phase": "probe", "tech": ("chain", "unknown")},
+        "rpc_ratelimit": {"phase": "probe", "tech": ("chain", "unknown")},
+        "saml": {"phase": "exploit", "tech": ("idp", "unknown")},
+        "sessionfix": {"phase": "exploit", "tech": ("idp", "unknown")},
+        "websocket": {"phase": "probe", "tech": ("unknown",)},
+        "wp": {"phase": "leak", "tech": ("cms",)},
+        "xpath": {"phase": "inject", "tech": ("unknown",)},
+    }
     for _t in _semua_prior:
         if _t not in KELAS:
-            KELAS[_t] = {"xp": _t, "verify": None, "phase": "probe",
-                         "tech": ("unknown",)}
+            _f = _FITUR_BENAR.get(_t, {"phase": "probe", "tech": ("unknown",)})
+            KELAS[_t] = {"xp": _t, "verify": None, "phase": _f["phase"],
+                         "tech": _f["tech"]}
 except Exception:
     pass
