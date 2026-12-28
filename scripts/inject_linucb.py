@@ -10,6 +10,7 @@ from darkcode.ml.policy import update_linucb, rank_linucb
 from darkcode.ml import core
 
 OUT = pathlib.Path.home() / ".wayangge" / "kb" / "outcomes.jsonl"
+SEEN = pathlib.Path.home() / ".wayangge" / "kb" / "linucb_seen.txt"
 
 
 def main():
@@ -28,6 +29,9 @@ def main():
             pass
 
     _TEST_TOOLS = {"boom_test", "tulis_test", "fetch_url"}
+    seen_ids = set()
+    if SEEN.exists():
+        seen_ids = set(SEEN.read_text(errors="ignore").splitlines())
     n_ok = 0
     n_skip = 0
     for line in lines:
@@ -43,13 +47,19 @@ def main():
         if target in evalset_targets or tool in _TEST_TOOLS:
             n_skip += 1
             continue
+        # idempoten: skip yang sudah pernah di-replay
+        _id = f"{tool}|{target}|{d.get('ts', '')}"
+        if _id in seen_ids:
+            n_skip += 1
+            continue
+        seen_ids.add(_id)
         tech = d.get("tech") or ""
         ctx = d.get("ctx") or {}
-        # reward: dari yield + verified — sama seperti record()
         reward = 1.0 if d.get("verified") else float(d.get("yield", 0)) / 3.0
         update_linucb(tool, tech, ctx, reward)
         n_ok += 1
 
+    SEEN.write_text("\n".join(sorted(seen_ids)))
     print(f"replay: {n_ok} ok, {n_skip} skip")
     # cek state
     npz = pathlib.Path.home() / ".wayangge" / "linucb.npz"
