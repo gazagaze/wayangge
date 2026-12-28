@@ -120,6 +120,7 @@ def tool(name, description, schema=None, danger="safe", category="misc", **_x):
 
 
 _SEEN: dict[str, int] = {}
+_DEDUP_CACHE: dict[str, str] = {}
 _DEDUP_CAP = 2
 _DEDUP_SKIP = {"run_background"}
 
@@ -142,6 +143,9 @@ async def _invoke(spec: ToolSpec, args: dict, max_chars: int) -> str:
         n = _SEEN.get(k, 0) + 1
         _SEEN[k] = n
         if n > _DEDUP_CAP:
+            cached = _DEDUP_CACHE.get(k)
+            if cached is not None:
+                return f"(panggilan identik ke-{n}: {spec.name} — skip, hasil dari cache)\n{cached[:2000]}"
             return (f"(panggilan identik ke-{n}: {spec.name} {args}\n"
                     f"  hasilnya sudah ada di atas — JANGAN ulangi, ubah argumen atau lanjut)")
 
@@ -162,6 +166,14 @@ async def _invoke(spec: ToolSpec, args: dict, max_chars: int) -> str:
                 f"  wajib: {need}\n  diterima: {got}")
     except Exception as e:
         return f"ERROR: {type(e).__name__}: {e}"
+    # simpan hasil ke cache dedup — untuk panggilan identik berikutnya
+    if spec.name not in _DEDUP_SKIP:
+        k = _dkey(spec.name, args)
+        _DEDUP_CACHE[k] = truncate(r, 8000)
+        # batasi ukuran cache — hapus entri lama jika > 200
+        if len(_DEDUP_CACHE) > 200:
+            for _old_k in list(_DEDUP_CACHE)[:50]:
+                _DEDUP_CACHE.pop(_old_k, None)
     return truncate(r, max_chars)
 
 

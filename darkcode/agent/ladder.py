@@ -99,7 +99,7 @@ def _xp_done(host: str) -> set:
 
 def _cmd_xp(tek: str, target: str) -> str:
     url = _url(target)
-    return ("cd ~/.wayangge && timeout -k 5 120 wy xp "
+    return ("cd ~/.wayangge && timeout 120 wy xp "
             + shlex.quote(tek) + " " + shlex.quote(url) + " 2>&1 | head -20")
 
 

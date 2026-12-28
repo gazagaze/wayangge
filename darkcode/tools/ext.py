@@ -146,11 +146,20 @@ async def subfinder_enum(domain: str, recursive: bool = False, timeout: int = 30
 @tool("httpx_probe", "Probe massal: status, judul, teknologi, TLS via httpx.",
       {"type": "object", "properties": {
           "targets": {"type": "array", "items": {"type": "string"}},
-          "timeout": {"type": "integer"}}, "required": ["targets"]},
+          "url": {"type": "string"},
+          "timeout": {"type": "integer"}}, "required": []},
       danger="network", category="ext")
 async def httpx_probe(targets: list[str] | None = None, timeout: int = 300, target=None, url=None) -> str:
     if not have("httpx"):
         return _missing("httpx")
+    # normalisasi: url atau target string → list targets
+    if not targets:
+        if url:
+            targets = [url]
+        elif target:
+            targets = [target]
+        else:
+            return "[error] httpx_probe: tidak ada targets/url/target"
     fh = _write_tmp("\n".join(targets), ".txt")
     code, out = await _run(
         "httpx", ["-l", fh, "-silent", "-json", "-title", "-tech-detect",
