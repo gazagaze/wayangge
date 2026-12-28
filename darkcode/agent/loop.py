@@ -1079,8 +1079,8 @@ async def run_turn(provider: Provider, cfg, history: list[Message], system: str,
                     stagnan += 1
                 else:
                     stagnan = 0
-            if outs and stagnan >= 8:
-                await emit("tool", "hasil stagnan 8x — laporan ditulis, sesi ditutup")
+            if outs and stagnan >= 4:
+                await emit("tool", "hasil stagnan 4x — laporan ditulis, sesi ditutup")
                 from darkcode.tools.evidence import _report
                 try:
                     rep = await _report("Laporan " + target.split("//")[-1].split("/")[0],

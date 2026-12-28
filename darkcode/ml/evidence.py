@@ -29,6 +29,9 @@ def _classify_raw(tool: str, out: str, exit_code: int = 0) -> tuple[int, bool | 
         return 0, None
     if any(p.search(s) for p in _N) and len(s) < 400:
         return 0, None
+    # false positive: 200 tapi body sangat kecil dan mengandung "404"/"error" — bukan proof
+    if len(s.strip()) < 30 and re.search(r"404|error|not found|tidak ditemukan", s, re.IGNORECASE):
+        return 0, None
     if any(p.search(s) for p in _P):
         return 3, True
     if re.search(r"\b(401|403)\b", s[:400]):
