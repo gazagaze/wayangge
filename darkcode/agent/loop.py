@@ -464,6 +464,7 @@ async def run_turn(provider: Provider, cfg, history: list[Message], system: str,
     used = 0
     stagnan = 0
     _pola_n = {}
+    _n401 = 0
     pola_lalu = ''
     globals()["_WY_CACHE_OUT"] = {}  # cache_reset
     seen: set = set()
@@ -1079,6 +1080,24 @@ async def run_turn(provider: Provider, cfg, history: list[Message], system: str,
                     stagnan += 1
                 else:
                     stagnan = 0
+            # deteksi "semua 401" — endpoint production yang butuh auth
+            if outs and _ada_segar:
+                _last_out = outs[-1] or ""
+                if re.search(r"\b401\b", _last_out[:200]):
+                    _n401 += 1
+                else:
+                    _n401 = 0
+                if _n401 >= 5:
+                    await emit("tool", "5x 401 berturut-turut — endpoint production butuh auth, skip")
+                    await emit("tool", "laporan ditulis — sesi ditutup (401 wall)")
+                    from darkcode.tools.evidence import _report
+                    try:
+                        rep = await _report("Laporan " + target.split("//")[-1].split("/")[0],
+                                            "\n\n".join(hasil[-6:]) or last, "info", target)
+                    except Exception:
+                        rep = ""
+                    await emit("tool", f"laporan ditulis: {rep[:80]}")
+                    return text or last
             if outs and stagnan >= 4:
                 await emit("tool", "hasil stagnan 4x — laporan ditulis, sesi ditutup")
                 from darkcode.tools.evidence import _report
