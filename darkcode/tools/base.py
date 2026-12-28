@@ -120,6 +120,7 @@ def tool(name, description, schema=None, danger="safe", category="misc", **_x):
 
 
 _SEEN: dict[str, int] = {}
+_ARG_ERR: dict[str, int] = {}
 _DEDUP_CACHE: dict[str, str] = {}
 _DEDUP_CAP = 2
 _DEDUP_SKIP = {"run_background"}
@@ -154,6 +155,19 @@ async def _invoke(spec: ToolSpec, args: dict, max_chars: int) -> str:
         reason = budget.reserve_tool_call()
         if reason:
             return f"ERROR: budget habis: {reason}"
+
+    # validasi required args — cegah error "missing argument"
+    required = spec.schema.get("required") or []
+    missing = [k for k in required if k not in args or args[k] is None]
+    if missing:
+        _ARG_ERR[spec.name] = _ARG_ERR.get(spec.name, 0) + 1
+        n_err = _ARG_ERR[spec.name]
+        if n_err >= 3:
+            return (f"ERROR: {spec.name} dipanggil {n_err}x tanpa argumen wajib {missing} — "
+                    f"tool di-skip. Panggil dengan argumen lengkap atau tool lain.")
+        return (f"ERROR: argumen salah untuk {spec.name}: missing {missing}\n"
+                f"  wajib: {', '.join(required) or '-'}\n"
+                f"  diterima: {', '.join(sorted(args)) or '(kosong)'}")
 
     try:
         r = spec.func(**args)

@@ -525,6 +525,9 @@ async def run_turn(provider: Provider, cfg, history: list[Message], system: str,
                     hasil.append(f"(dilewati, jatah habis: {cmd[:60]})")
                     await emit("tool", "langkah sisa dilewati, jatah habis")
                     continue
+                if not cmd:
+                    await emit("tool", "harness jalan: command kosong, skip")
+                    continue
                 await emit("tool", f"harness jalan: {cmd[:80]}")
                 try:
                     r = await asyncio.wait_for(
