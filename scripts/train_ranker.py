@@ -110,21 +110,23 @@ eval_score = None
 prior_score = None
 try:
     import subprocess, sys as _sys
+    _root = pathlib.Path(__file__).resolve().parent.parent
     _r = subprocess.run([_sys.executable, str(pathlib.Path(__file__).with_name("eval.py")),
                          "--mode", "ranker_murni", "-n", "3"],
-                        capture_output=True, text=True, timeout=120)
+                        capture_output=True, text=True, timeout=120, cwd=str(_root))
     for _line in _r.stdout.splitlines():
         if _line.startswith("SKOR="):
             eval_score = float(_line.split("SKOR=")[1].split()[0])
     _r2 = subprocess.run([_sys.executable, str(pathlib.Path(__file__).with_name("eval.py")),
                           "--mode", "prior", "-n", "3"],
-                         capture_output=True, text=True, timeout=120)
+                         capture_output=True, text=True, timeout=120, cwd=str(_root))
     for _line in _r2.stdout.splitlines():
         if _line.startswith("SKOR="):
             prior_score = float(_line.split("SKOR=")[1].split()[0])
-except Exception:
-    pass
+except Exception as _e:
+    print(f"[debug] eval_score/prior_score gagal: {type(_e).__name__}: {_e}")
 _meta = {"ndcg_holdout": ndcg, "n_latih": len(latih_set), "n_uji": len(uji_set)}
+print(f"[debug] eval_score={eval_score} prior_score={prior_score}")
 if eval_score is not None:
     _meta["eval_score"] = eval_score
 if prior_score is not None:
