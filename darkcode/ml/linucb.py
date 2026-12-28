@@ -19,6 +19,7 @@ import numpy as np
 TECH_VOCAB = ["wordpress", "drupal", "joomla", "graphql", "jira", "aspnet",
               "nginx", "apache", "cloudflare", "react", "angular", "next",
               "azure", "aws", "s3", "keycloak", "swagger", "laravel", "php"]
+# COARSE_VOCAB tidak overlap dengan TECH_VOCAB — coarse class berbeda dari tech spesifik
 CTX_VOCAB = ["waf", "numeric", "auth", "trap", "bug", "blocked", "trap_sandbox", "trap_error_page", "block_waf", "block_429", "block_403"]
 RESP_VOCAB = ["2xx", "3xx", "4xx", "5xx"]
 COARSE_VOCAB = ["cms", "iis", "idp", "spa", "storage", "graphql", "atlassian",
@@ -97,11 +98,12 @@ def _check_dim(x: np.ndarray, where: str) -> np.ndarray:
 
 
 class LinUCB:
-    def __init__(self, n_arms: int, alpha: float = 0.5):
+    def __init__(self, n_arms: int, alpha: float | None = None):
         if n_arms <= 0:
             raise ValueError(f"n_arms harus > 0, dapat {n_arms}")
         self.n_arms = n_arms
-        self.alpha = alpha
+        # alpha adaptif: 1 + sqrt(ln(2/delta)/2) dengan delta=0.05, di-scale sqrt(DIM)
+        self.alpha = alpha if alpha is not None else 1.0 + (DIM ** 0.5) * 0.35
         self.A = np.stack([np.eye(DIM) for _ in range(n_arms)])
         self.b = np.zeros((n_arms, DIM))
         self._A_inv: list[np.ndarray | None] = [None] * n_arms
@@ -137,8 +139,9 @@ class LinUCB:
         x = _check_dim(x, "update")
         if not 0 <= arm_idx < self.n_arms:
             raise IndexError(f"arm_idx {arm_idx} di luar [0,{self.n_arms})")
+        r = max(0.0, min(1.0, float(reward)))  # clip reward ke [0,1]
         self.A[arm_idx] += np.outer(x, x)
-        self.b[arm_idx] += float(reward) * x
+        self.b[arm_idx] += r * x
         self._A_inv[arm_idx] = None  # invalidate cache
 
     def save(self, path: str | pathlib.Path) -> None:

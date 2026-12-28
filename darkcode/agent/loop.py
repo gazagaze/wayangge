@@ -826,7 +826,6 @@ async def run_turn(provider: Provider, cfg, history: list[Message], system: str,
                 + "\n\nHARNESS sudah menjalankan semua langkah di bawah. Hasil nyata di bawah, baca lalu "
                   "panggil tool berikutnya. Jangan mengulang penjelasan.\n--- hasil ---\n"
                 + "\n\n".join(hasil)[:4000]))
-            await emit("tool", f"policy aktif — {used} langkah dijalankan harness")
         # DIRECT MODE: tanpa LLM — planner + reflect + memory
         if getattr(cfg, "direct", False) and target and not os.getenv("WY_NO_DIRECT"):
             if ctx is not None:
@@ -935,7 +934,7 @@ async def run_turn(provider: Provider, cfg, history: list[Message], system: str,
                         "HARNESS menjalankan ini karena kamu menolak. Baca hasil, lanjut tool berikutnya.\n"
                         f"--- hasil ---\n{res[:1500]}"))
                     continue
-                if target and getattr(cfg, "mode", "") in ("hack", "deep") and (not _is_final(text) or not used):
+                if target and getattr(cfg, "mode", "") in ("hack", "deep") and (not _is_final(text) or not used or nudge < 8):
                     if nudge < 99:
                         nudge += 1
                         history.append(Message("user", NUDGE[(nudge - 1) % len(NUDGE)]))
@@ -1007,6 +1006,7 @@ async def run_turn(provider: Provider, cfg, history: list[Message], system: str,
 
             failed = False
             outs: list[str] = []
+            _ada_segar = False
             failed = False
             for c in calls:
                 if getattr(cfg, "stop_requested", False):
@@ -1015,7 +1015,10 @@ async def run_turn(provider: Provider, cfg, history: list[Message], system: str,
                     return last or "dihentikan oleh /stop"
                 _kunci_dup = (c.name, json.dumps(c.args, sort_keys=True, default=str))
                 _cache_out = globals().setdefault("_WY_CACHE_OUT", {})
-                if _kunci_dup in _cache_out and reps < 2:
+                _dup_n = globals().setdefault("_WY_DUP_N", {})
+                _c = _dup_n.get(_kunci_dup, 0) + 1
+                _dup_n[_kunci_dup] = _c
+                if _kunci_dup in _cache_out and _c <= 1:
                     _lama = _cache_out[_kunci_dup]
                     await emit("tool", f"{c.name} -> (ulang, pakai hasil sebelumnya)")
                     history.append(Message("tool",
@@ -1030,6 +1033,7 @@ async def run_turn(provider: Provider, cfg, history: list[Message], system: str,
                 _duplikat_eksekusi = _kunci_dup in seen
                 seen.add(_kunci_dup)
                 res = await _invoke(c, emit, duplicate=_duplikat_eksekusi)
+                _ada_segar = True
                 _cache_out[_kunci_dup] = res
                 outs.append(res)
                 # deteksi respons sama berulang (hash awal respons)
@@ -1066,7 +1070,7 @@ async def run_turn(provider: Provider, cfg, history: list[Message], system: str,
                 except Exception:
                     pass
 
-            if outs:
+            if outs and _ada_segar:
                 _bersih = re.sub(r"(?m)^===.*===$", "", outs[-1] or "")
                 _pola = _norm(_bersih)[:400]
                 if _pola:
@@ -1075,8 +1079,8 @@ async def run_turn(provider: Provider, cfg, history: list[Message], system: str,
                     stagnan += 1
                 else:
                     stagnan = 0
-            if outs and stagnan >= 3:
-                await emit("tool", "hasil stagnan 3x — laporan ditulis, sesi ditutup")
+            if outs and stagnan >= 8:
+                await emit("tool", "hasil stagnan 8x — laporan ditulis, sesi ditutup")
                 from darkcode.tools.evidence import _report
                 try:
                     rep = await _report("Laporan " + target.split("//")[-1].split("/")[0],
@@ -1090,7 +1094,7 @@ async def run_turn(provider: Provider, cfg, history: list[Message], system: str,
             stuck = stuck + 1 if osig == prev_osig else 0
             prev_osig = osig
             if stuck >= (3 if failed else 2):
-                await emit("tool", f"keluaran identik {stuck + 1}x — laporan ditulis, sesi ditutup")
+                await emit("tool", f"stagnan: keluaran identik {stuck + 1}x — laporan ditulis, sesi ditutup")
                 if target:
                     await _auto_report(target, emit)
                 return text or last
@@ -1098,7 +1102,7 @@ async def run_turn(provider: Provider, cfg, history: list[Message], system: str,
                 await emit("tool", f"error berulang {reps + 1}x, berhenti")
                 return last or text
             if reps >= budget:
-                await emit("tool", f"panggilan sama berulang {reps + 1}x, berhenti")
+                await emit("tool", f"stagnan: panggilan sama berulang {reps + 1}x, berhenti")
                 if target:
                     await _auto_report(target, emit)
                 return text or last

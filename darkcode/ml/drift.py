@@ -33,9 +33,10 @@ def hitung() -> dict:
         if d.get("verified"):
             s[1] += 1
     hasil = {str(k): round(v[1] / v[0], 4) for k, v in per_minggu.items() if v[0] >= 20}
+    n_per = {str(k): v[0] for k, v in per_minggu.items() if v[0] >= 20}
     try:
         S.parent.mkdir(parents=True, exist_ok=True)
-        S.write_text(json.dumps({"ts": kini, "per_minggu": hasil}))
+        S.write_text(json.dumps({"ts": kini, "per_minggu": hasil, "n_per_minggu": n_per}))
     except OSError:
         pass
     return hasil
@@ -46,7 +47,15 @@ def turun() -> bool:
     if "0" not in h or "1" not in h:
         return False
     p0, p1 = h["0"], h["1"]
-    n0 = n1 = 20
+    try:
+        d = json.loads(S.read_text())
+        n_map = d.get("n_per_minggu") or {}
+    except Exception:
+        n_map = {}
+    n0 = int(n_map.get("0", 20))
+    n1 = int(n_map.get("1", 20))
+    if n0 < 5 or n1 < 5:
+        return False  # sampel terlalu kecil — jangan klaim drift
     se = math.sqrt(p0*(1-p0)/n0 + p1*(1-p1)/n1)
     z = (p0 - p1) / se if se > 0 else 0.0
     return z < -1.96

@@ -16,6 +16,7 @@ from darkcode.tools import (  # noqa: F401
     bin,
     catalog,
     chain,
+    compat,
     detain,
     evidence,
     exploit_chain,

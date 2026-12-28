@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import pathlib
 import os
 import re
 import shlex
@@ -21,6 +22,31 @@ SEV = {"sqli": "critical", "cmd": "critical", "ssrf": "high", "lfi": "high",
        "hostheader": "medium", "dirlist": "medium", "debug": "medium",
        "swagger": "low", "sourcemap": "low", "cookies": "low", "headers": "low",
        "tls": "medium", "methods": "low", "leak": "medium"}
+
+
+_SUPPORT: list[tuple[str, bool]] | None = None
+
+
+def _didukung(kelas: str) -> bool:
+    """True kalau verify.sh punya arm untuk kelas ini (wildcard ikut dihitung)."""
+    global _SUPPORT
+    if _SUPPORT is None:
+        _f = pathlib.Path.home() / ".wayangge" / "bin" / "verify.sh"
+        _pola: list[tuple[str, bool]] = []
+        try:
+            for _l in _f.read_text().splitlines():
+                _m = re.match(r"\s*([a-z0-9_*|]+)\)", _l)
+                if not _m:
+                    continue
+                for _tok in _m.group(1).split("|"):
+                    _bintang = _tok.endswith("*")
+                    _tok = _tok.strip("*")
+                    if _tok and _tok != "*":
+                        _pola.append((_tok, _bintang))
+        except Exception:
+            pass
+        _SUPPORT = _pola
+    return any(kelas == _t or (_b and kelas.startswith(_t)) for _t, _b in _SUPPORT)
 
 
 def _curl(url: str, ekstra: str = "", t: int = 10) -> str:
@@ -305,6 +331,20 @@ HOST_KELAS = ("headers", "cookies", "cors", "methods", "tls", "hostheader",
               "graphql", "dirlist", "debug", "swagger", "sourcemap", "git", "env", "secret")
 
 
+async def _klaim(teks: str, tek: str) -> None:
+    import sys as _sys
+    _f = pathlib.Path(__file__).resolve().parents[2] / "scripts" / "claim.py"
+    if not _f.is_file():
+        return
+    try:
+        _pr = await asyncio.create_subprocess_exec(
+            _sys.executable, str(_f), "add", teks[:200], "--tek", tek,
+            stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL)
+        await asyncio.wait_for(_pr.wait(), 15)
+    except Exception:
+        pass
+
+
 async def attack(url: str, emit) -> str:
     from darkcode.tools.evidence import _report, _save
     host = urlsplit(url).netloc
@@ -345,7 +385,23 @@ async def attack(url: str, emit) -> str:
         if not tanda:
             catatan.append(f"bersih {kelas}")
             return True
+        if _didukung(kelas):
+            try:
+                _v = pathlib.Path.home() / ".wayangge" / "bin" / "verify.sh"
+                _pr = await asyncio.create_subprocess_exec(
+                    "bash", str(_v), kelas, target,
+                    stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT)
+                _o, _ = await asyncio.wait_for(_pr.communicate(), 90)
+                if _pr.returncode != 0:
+                    _al = _o.decode(errors="replace").strip()[:150]
+                    await emit("tool", f"DUGAAN {tanda} — {target[:55]} :: {_al}")
+                    catatan.append(f"DUGAAN {tanda} — {target}")
+                    await _klaim(f"DUGAAN {tanda} {target}", kelas)
+                    return True
+            except Exception:
+                pass
         await emit("tool", f"KENA {tanda} — {target[:70]}")
+        await _klaim(f"KENA {tanda} {target}", kelas)
         await _save(f"{kelas} {tanda}", target, out, tanda, target)
         temuan.append(f"## {tanda}\n- kelas: {kelas}\n- severity: {SEV.get(kelas, 'low')}\n"
                       f"- url: {target}\n\n```\n{out[:900]}\n```")

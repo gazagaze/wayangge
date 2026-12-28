@@ -4,7 +4,7 @@ import json, pathlib
 
 O = pathlib.Path.home() / ".wayangge" / "kb" / "outcomes.jsonl"
 C = pathlib.Path.home() / ".wayangge" / "kb" / "calib.json"
-MIN_N = 8
+MIN_N = 12
 V = pathlib.Path.home() / ".wayangge" / "kb" / "verified.jsonl"
 
 
@@ -34,7 +34,7 @@ def bangun() -> dict:
             s2 = stat.setdefault(n, [0, 0])
             s2[0] += 1
             s2[1] += 1
-    hasil = {k: round((v[1] + 8.0 * 0.15) / (v[0] + 8.0), 4) for k, v in stat.items() if v[0] >= MIN_N}
+    hasil = {k: round((v[1] + 10.0 * 0.15) / (v[0] + 10.0), 4) for k, v in stat.items() if v[0] >= MIN_N}
     try:
         C.parent.mkdir(parents=True, exist_ok=True)
         C.write_text(json.dumps(hasil))

@@ -27,6 +27,10 @@ async def run_command(command: str, cwd: str = ".", timeout: int = 30, target: s
 
     if ctx is None:
         return "ERROR: ToolContext tidak tersedia"
+    if command.startswith("timeout "):  # timeout tanpa durasi
+        _s = command.split(None, 2)
+        if len(_s) >= 2 and not re.fullmatch(r"[\d.]+[smh]?", _s[1]):
+            command = "timeout 30 " + command[8:].lstrip()
     if not isinstance(command, str) or not command.strip():
         return "ERROR: command harus berupa string yang tidak kosong"
     if len(command) > 131072 or "\0" in command:
@@ -42,6 +46,9 @@ async def run_command(command: str, cwd: str = ".", timeout: int = 30, target: s
     if bawaan:
         from darkcode.agent import target as _T  # WY_OUT bawaan
         _t = _T.current()
+        if not _t:
+            _t = str(getattr(ctx, "target", "") or getattr(ctx, "url", "") or "")
+            _t = _t.split("//")[-1].split("/")[0].strip()
         if _t:
             cwd = str(Path.home() / ".wayangge" / "out" / _T.bersih(_t))
     try:

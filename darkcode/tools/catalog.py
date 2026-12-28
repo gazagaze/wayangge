@@ -63,6 +63,7 @@ _ALIAS_CARI = {
     "dalfox": ("dalfox_xss",), "xsstrike": ("xsstrike_scan",),
     "nuclei": ("nuclei_scan",), "commix": ("commix_scan",),
     "subfinder": ("subfinder_enum",), "graphql_cop": ("nuclei_scan", "arjun_params"),
+    "idor": ("xp_run",), "nikto": ("nuclei_scan",), "wpscan": ("xp_run", "nuclei_scan"),
 }
 
 

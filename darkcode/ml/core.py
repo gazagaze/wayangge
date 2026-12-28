@@ -407,9 +407,23 @@ def rank(tech: str, n: int = 5, ctx: dict | None = None,
     return policy.rank(rows, n, rng, total_n, pref)
 
 
+_ROWS_CACHE: dict[tuple[str, str], dict] = {}
+_ROWS_CACHE_TS: float = 0.0
+_ROWS_CACHE_TTL = 30.0  # detik
+
+
 def _rows_for(tech: str, ctx: dict | None = None) -> dict:
     """Ambil rows arm dari DB untuk tech tertentu — dipakai rank_linucb/hook/ensemble."""
+    global _ROWS_CACHE_TS
+    import time as _time
+    now = _time.time()
+    if now - _ROWS_CACHE_TS > _ROWS_CACHE_TTL:
+        _ROWS_CACHE.clear()
+        _ROWS_CACHE_TS = now
     bk, cb = bucket(tech, ctx), features.coarse(tech, ctx)
+    key = (bk, cb)
+    if key in _ROWS_CACHE:
+        return _ROWS_CACHE[key]
     _ensure_db_initialized()
     c = db()
     try:
@@ -417,6 +431,7 @@ def _rows_for(tech: str, ctx: dict | None = None) -> dict:
     finally:
         c.close()
     rows = {t: v for t, v in _tracked(rows).items() if t in TECHNIQUES or v[2] >= 3}
+    _ROWS_CACHE[key] = rows
     return rows
 
 
