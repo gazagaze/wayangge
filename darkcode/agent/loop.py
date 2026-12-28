@@ -164,9 +164,9 @@ def _forced_cmd(cfg, t: str = "") -> str:
     if not t:
         return "pwd; ls"
     url = t if t.startswith(("http://", "https://")) else "https://" + t
-    return ("curl -sS -L -D /tmp/wy_h.txt -o /tmp/wy_p.html --max-time 15 " + shlex.quote(url) +
-            "; head -1 /tmp/wy_h.txt; grep -oiE '<title>[^<]*' /tmp/wy_p.html | head -1"
-            "; grep -oE '[^ ]+[.]js' /tmp/wy_p.html | sort -u | head")
+    return ("P=/tmp/wy_p_$$.html; H=/tmp/wy_h_$$.txt; curl -sS -L -D $H -o $P --max-time 15 " + shlex.quote(url) +
+            "; head -1 $H; grep -oiE '<title>[^<]*' $P | head -1"
+            "; grep -oE '[^ ]+[.]js' $P | sort -u | head; rm -f $P $H")
 
 DESTRUCTIVE = ("takeover", "claim", "default", "upload", "delete",
                "msfvenom", "reverse_shell", "webshell", "exploit")
@@ -986,7 +986,10 @@ async def run_turn(provider: Provider, cfg, history: list[Message], system: str,
                             _mo = ()
                         _nm, _p = _nstep(target, getattr(ctx, "ctx", None) or {},
                                          _usedn(history), _mo)
-                        cmd = _p.get("command") or _forced_cmd(cfg, target)
+                        cmd = _p.get("command") or _forced_cmd(cfg, target) or ""
+                        if not cmd:
+                            await emit("tool", f"harness pilih {_nm} — command kosong, skip")
+                            continue
                         await emit("tool", f"harness pilih {_nm}")
                         await emit("tool", f"dipaksa jalan: {cmd[:90]}")
                         res = await registry.call("run_command", {"command": cmd})

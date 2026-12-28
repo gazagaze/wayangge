@@ -121,8 +121,8 @@ def _cmd(tool: str, target: str) -> str:
 
     table = {
         "http_fingerprint": (
-            "curl -sS -L -D /tmp/wy_h.txt -o /tmp/wy_p.html --max-time 15 " + q
-            + "; head -1 /tmp/wy_h.txt; grep -oiE '<title>[^<]*' /tmp/wy_p.html | head -1"
+            "P=/tmp/wy_p_$$.html; H=/tmp/wy_h_$$.txt; curl -sS -L -D $H -o $P --max-time 15 " + q
+            + "; head -1 $H; grep -oiE '<title>[^<]*' $P | head -1; rm -f $P $H"
         ),
         "httpx": "curl -sS -o /dev/null -w '%{http_code} %{size_download} %{content_type}\\n' " + q,
         "whatweb": "whatweb --no-errors -a 1 " + q.rstrip("/") + " 2>/dev/null | head -5",
